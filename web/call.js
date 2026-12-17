@@ -7,6 +7,7 @@ export function turnDelay(text,delay){
  if(delay<0)return -1
  const words=trimEnd(text)
  if(commands.test(words))return 0
+ if(/\b(?:tell me|show me|explain|know) (?:what|where|who|how) .+ (?:is|are|was|were)$/.test(words))return delay
  if(/^(?:uh+|um+|so|well|like|you know|and then|i mean|first of all|during your next|that's on|that’s on)$/.test(words))return -1
  if(!/\?\s*$/.test(text)&&/(?:\b(?:and|with|then|or|because|the|to|is|are|a|an|of|for|my|your|that|where|under|gonna|wanna|from|such as|you can|i want|i need|have to|i was|we should|going to)|[,\u2013\u2014-])$/.test(words))return Math.max(2800,delay+1200)
  if(!/\?\s*$/.test(text)&&/\b(?:first|next|scrollable|like|on|about|also|if|but|while|when|what|which|how|we|you|i|so)$/.test(words))return Math.max(1950,delay+850)
@@ -16,7 +17,7 @@ export function turnDelay(text,delay){
 export function conversation(key,hooks){
  let ws,media,ctx,worklet,source,next=0,turn=0,ended=false,online=false,complete=false,muted=false
  let timer,watchdog,tail='',active=false,interim='',sendWhenFinal=false
- let speechSeen=false,quietAt=0,micAt=-1,volumeTimer,lightTimer,offTimer,analyser,samples
+ let lastVoice=-Infinity,speechSeen=false,quietAt=0,micAt=-1,volumeTimer,lightTimer,offTimer,analyser,samples
  let speaker='',lit=false,speaking=false
  const nodes=new Set(),queue=[]
  const send=msg=>{if(online&&ws.readyState===1)ws.send(JSON.stringify(msg))}
@@ -56,7 +57,7 @@ export function conversation(key,hooks){
  }
  function clearInput(){
   clearTimeout(timer);clearTimeout(watchdog)
-  tail=interim='';active=speechSeen=sendWhenFinal=false;quietAt=0
+  tail=interim='';active=speechSeen=sendWhenFinal=false;quietAt=0;lastVoice=-Infinity
   hooks.level?.('You',0)
  }
  function close(reason='Voice ended'){
@@ -127,7 +128,10 @@ export function conversation(key,hooks){
    if(remaining>0){timer=setTimeout(afterQuiet,Math.ceil(remaining));return}
    commit()
   }
-  timer=setTimeout(afterQuiet,delay)
+  // Credit silence already observed while the recognizer finalized audio.
+  const elapsed=performance.now()-lastVoice
+  const credit=elapsed<2000?Math.min(elapsed,Math.max(0,delay-180)):0
+  timer=setTimeout(afterQuiet,delay-credit)
  }
  function claim(){
   if(speechSeen)return
@@ -172,6 +176,7 @@ export function conversation(key,hooks){
    hooks.partial(tail);retime()
   }
  }
+ function filter(){worklet?.port.postMessage?.(hooks.noise?.()||'auto')}
  async function start(){
   try{
    ctx=new AudioContext({sampleRate:16000});await ctx.resume()
@@ -184,7 +189,7 @@ export function conversation(key,hooks){
    media=await navigator.mediaDevices.getUserMedia({audio:{channelCount:1,echoCancellation:true,noiseSuppression:true,autoGainControl:true}})
    if(ended){media.getTracks().forEach(t=>t.stop());return}
    media.getAudioTracks()[0].onended=()=>close('Microphone disconnected.')
-   worklet=new AudioWorkletNode(ctx,'capture')
+   worklet=new AudioWorkletNode(ctx,'capture');filter()
    source=ctx.createMediaStreamSource(media)
    worklet.port.onmessage=e=>{
     if(!online||muted||ws.readyState!==1)return
@@ -193,7 +198,8 @@ export function conversation(key,hooks){
     for(const x of data)sum+=x*x
     const rms=Math.sqrt(sum/data.length)/32768,now=performance.now()
     if(now-micAt>=40){hooks.level?.('You',rms);micAt=now}
-    if(tail&&rms>.025)quietAt=now+320
+    if(rms>.014)lastVoice=now
+    if(tail&&rms>.025)quietAt=now+300
     ws.send(e.data)
    }
    ws=new WebSocket((location.protocol==='https:'?'wss://':'ws://')+location.host+'/conversation')
@@ -203,5 +209,5 @@ export function conversation(key,hooks){
    ws.onerror=()=>close('Voice connection unavailable. Check LiveKit setup.')
   }catch(e){close(e.name==='NotAllowedError'?'Allow microphone access and start voice again.':'Voice failed to start. '+e.message)}
  }
- return {start,speak,interrupt,close,pause,flush,retime}
+ return {start,speak,interrupt,close,pause,flush,retime,filter}
 }

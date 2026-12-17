@@ -77,7 +77,7 @@ export async function model(config,prompt){
   const dir=fs.mkdtempSync(path.join(os.tmpdir(),'slid-voice-'))
   try{
    const file=path.join(dir,'answer.json')
-   await run(win?process.execPath:'codex',[...(win?[script]:[]),'exec','--ignore-user-config','--ephemeral','--skip-git-repo-check','--sandbox','read-only','--disable','shell_tool','--output-schema',path.join(here,'schema.json'),'-o',file,...(m.name?['-m',m.name]:[]),'-'],dir,prompt,150000)
+   await run(win?process.execPath:'codex',[...(win?[script]:[]),'exec',...(config.voiceTurn?['-c','model_reasoning_effort="low"']:[]),'--ignore-user-config','--ephemeral','--skip-git-repo-check','--sandbox','read-only','--disable','shell_tool','--output-schema',path.join(here,'schema.json'),'-o',file,...(m.name?['-m',m.name]:[]),'-'],dir,prompt,150000)
    return JSON.parse(fs.readFileSync(file,'utf8'))
   }finally{fs.rmSync(dir,{recursive:true,force:true})}
  }

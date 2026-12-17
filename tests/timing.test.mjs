@@ -103,3 +103,12 @@ test('model labels follow audio, ignore stale frames and stop on user speech',as
  assert.equal(nodes.length,2);assert.equal(entries('silence').length,2)
  assert.equal(entries('interrupt').length,1)
 })
+
+test('natural timing counts silence spent waiting for a final transcript',async t=>{
+ const {message,tick,entries,level}=await rig(t,700)
+ message('partial','Please tell me');level(5000);tick(460)
+ message('final','Please tell me what two plus two is.')
+ tick(239);assert.deepEqual(entries('message'),[])
+ tick(1);assert.equal(entries('message').length,1)
+ assert.ok(turnDelay('What we have to do is',700)>=2800)
+})

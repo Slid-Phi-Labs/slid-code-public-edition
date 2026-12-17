@@ -270,7 +270,7 @@ $('#wave').onclick=$('#mic').onclick=()=>{
  status.textContent='Allow microphone access to start LiveKit…'
  $('#listen').textContent='Connecting · Cancel'
  call=conversation(key,{
-  voice:()=>$('#voice').value,delay:()=>Number($('#timing').value),
+  noise:()=>$('#noise').value,voice:()=>$('#voice').value,delay:()=>Number($('#timing').value),
   ready(){
    connected=true;$('#listen').textContent='End call'
    status.textContent=liveText();call.speak('I’m here. What should we build?')
@@ -639,7 +639,9 @@ for(const b of document.querySelectorAll('[data-web]'))b.onclick=async()=>{
  }catch(e){result.textContent=e.message}finally{b.disabled=false}
 }
 setInterval(()=>{if(ready)api('heartbeat').catch(()=>{if(!busy)status.textContent='Connection lost. Reopen Slid Code Voice on your PC.'})},30000)
-$('#timing').value=({'720':'1100','1400':'2200'})[localStorage.getItem('slidTiming')]||localStorage.getItem('slidTiming')||'1100'
+$('#noise').value=localStorage.getItem('slidNoise')||'auto'
+$('#noise').onchange=()=>{localStorage.setItem('slidNoise',$('#noise').value);call?.filter()}
+$('#timing').value=({'720':'700','1100':'700','1400':'2200'})[localStorage.getItem('slidTiming')]||localStorage.getItem('slidTiming')||'700'
 $('#finishSpeech').onclick=()=>call?.flush()
 $('#timing').onchange=()=>{localStorage.setItem('slidTiming',$('#timing').value);call?.retime();sync()}
 function modelLabel(selector){

@@ -34,7 +34,7 @@ with tempfile.TemporaryDirectory() as temp, sync_playwright() as pw:
              await fakeCtx.resume()
              const n=fakeCtx.createBufferSource()
              n.buffer=await fakeCtx.decodeAudioData(Uint8Array.from(atob(b64),c=>c.charCodeAt(0)).buffer)
-             n.connect(dest);n.start()
+             if(window.addNoise){const osc=fakeCtx.createOscillator(),gain=fakeCtx.createGain();osc.frequency.value=50;gain.gain.value=.025;osc.connect(gain);gain.connect(dest);osc.start()}n.connect(dest);n.start();window.audioEnd=performance.now()+1000*n.buffer.duration
            }
            return dest.stream
         }""")
@@ -64,14 +64,17 @@ with tempfile.TemporaryDirectory() as temp, sync_playwright() as pw:
         })''')
         print('Invalid login rejected without displacing call',flush=True)
         page.evaluate('''() => {
-          window.observed=[]
+          window.observed=[];window.marks={};
           setInterval(()=>{
             const who=document.querySelector("main").dataset.speaker
             const glow=+getComputedStyle(document.querySelector("#voiceGlow")).opacity
             const lit=document.querySelector("#floor .lit")?.textContent
-            if(who&&lit&&glow>.12)observed.push([who,lit,glow])
+            if(window.audioEnd){for(const [k,yes] of Object.entries({submit:document.querySelector('#thread article.user'),firstText:document.querySelector('#thread article:not(.user)'),firstAudio:who==='A',partnerAudio:who==='B'}))if(yes)marks[k]??=Math.round(performance.now()-audioEnd)};if(who&&lit&&glow>.12)observed.push([who,lit,glow])
           },25)
         }''')
+        if os.getenv('SLID_TEST_NOISE')=='1':
+            page.evaluate('window.addNoise=true')
+            page.locator('#noise').select_option('strong')
         page.locator('#wave').click()
         expect(page.locator('#status')).to_contain_text('Speaking',timeout=30000)
         page.wait_for_function('window.previousClose===4001',timeout=5000)
@@ -83,7 +86,7 @@ with tempfile.TemporaryDirectory() as temp, sync_playwright() as pw:
             while time.monotonic()<until:
                 if page.evaluate(expr):return
                 page.wait_for_timeout(120)
-            raise AssertionError((expr,page.locator('#status').inner_text(),errors))
+            print(page.evaluate('marks'),flush=True);raise AssertionError((expr,page.locator('#status').inner_text(),errors))
         wait("observed.some(x=>x[0]==='You')",timeout=20000)
         wait("document.querySelector('#thread article.user')",timeout=18000)
         print('Speech submitted',flush=True)
@@ -93,7 +96,7 @@ with tempfile.TemporaryDirectory() as temp, sync_playwright() as pw:
         expect(page.locator('#thread article:not(.user)')).to_have_count(2,timeout=60000)
         wait("!document.querySelector('#floor .lit')",timeout=60000)
         print('Speech levels and labels:',page.evaluate('''() => Object.fromEntries(['You','A','B'].map(k=>[k,[...new Set(observed.filter(x=>x[0]===k).map(x=>x[1]))].concat(new Set(observed.filter(x=>x[0]===k).map(x=>x[2])).size)]))'''))
-        assert not errors,errors
+        print(page.evaluate('marks'),flush=True);assert not errors,errors
         browser.close()
     finally:
         proc.terminate()
