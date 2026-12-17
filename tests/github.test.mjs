@@ -1,10 +1,15 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {createAgent} from '../agent.mjs'
-import {integrations,realRepo,here} from '../integrations.mjs'
+import {mkdtemp,rm} from 'node:fs/promises'
+import {tmpdir} from 'node:os'
+import {join} from 'node:path'
+import {integrations,realRepo} from '../integrations.mjs'
 const ask=async()=>({tool:'github',text:'Which repository?',args:JSON.stringify({repo:'owner/repo',resource:'tree'})})
-test('no placeholder approvals or network reads without a target',async()=>{
- const links=await integrations({},here)
+test('no placeholder approvals or network reads without a target',async t=>{
+ const root=await mkdtemp(join(tmpdir(),'slid-no-repo-'))
+ t.after(()=>rm(root,{recursive:true,force:true}))
+ const links=await integrations({},root)
  const agent=createAgent({}, {},links,ask)
  const r=await agent.turn({message:'Review my GitHub repository'})
  assert.equal(r.needsRepo,true)

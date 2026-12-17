@@ -2,7 +2,7 @@ import {WebSocketServer} from 'ws'
 import {createInterface} from 'node:readline'
 import {voiceReady,voiceWorker} from './voice.mjs'
 export function attachVoice(server,origin,key,phone){
- let warm
+ let warm,owner
  function prepare(){
   if(!voiceReady||warm||!server.listening)return
   const child=warm=voiceWorker('conversation.py')
@@ -15,12 +15,29 @@ export function attachVoice(server,origin,key,phone){
  server.on('upgrade',(req,socket,head)=>{
   if(req.url!=='/conversation'||req.headers.origin!==origin||req.headers.host!==new URL(origin).host||!voiceReady)return socket.destroy()
   wss.handleUpgrade(req,socket,head,ws=>{
-   let worker,active=true,lastTurn=-1,interruptAt=-1,heartbeat,deadline=setTimeout(()=>ws.terminate(),5000)
-   const end=()=>{clearInterval(heartbeat);clearTimeout(deadline);if(worker){worker.stdin.end();worker.kill();worker=null;prepare()}}
+   let worker,retired=false,active=true,lastTurn=-1,interruptAt=-1,heartbeat,deadline=setTimeout(()=>ws.terminate(),5000)
+   const end=()=>{
+    if(retired)return
+    retired=true
+    if(owner?.ws===ws)owner=null
+    clearInterval(heartbeat);clearTimeout(deadline)
+    if(worker){worker.stdin.end();worker.kill();worker=null;prepare()}
+   }
    ws.on('close',end);ws.on('error',end)
    ws.on('message',(buf,binary)=>{
+    if(retired||ws.readyState!==1)return
     if(!worker){
-     if(binary||(buf.toString()!==key&&!phone?.valid(buf.toString()))||wss.clients.size>1)return ws.close(1008,'Invalid or busy voice session')
+     const credential=buf.toString()
+     if(binary||(credential!==key&&!phone?.valid(credential)))return ws.close(1008,'Voice sign-in expired. Reopen Slid Code.')
+     // Only authenticated calls occupy the microphone. A reconnect from the
+     // same session retires its old worker before starting the replacement.
+     if(owner){
+      if(owner.credential!==credential&&owner.ws.readyState===1)return ws.close(1008,'Voice is active on another device. End that call first.')
+      const previous=owner
+      previous.end()
+      previous.ws.close(4001,'Voice moved to another Slid Code window.')
+     }
+     owner={ws,credential,end}
      clearTimeout(deadline)
      // Ping detects abandoned clients without cutting off an active conversation.
      ws.on('pong',()=>{active=true})

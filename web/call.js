@@ -196,8 +196,8 @@ export function conversation(key,hooks){
     if(tail&&rms>.025)quietAt=now+320
     ws.send(e.data)
    }
-   ws=new WebSocket('ws://'+location.host+'/conversation')
-   ws.onopen=()=>ws.send(key)
+   ws=new WebSocket((location.protocol==='https:'?'wss://':'ws://')+location.host+'/conversation')
+   ws.onopen=()=>{if(!ended)ws.send(key)}
    ws.onmessage=receive
    ws.onclose=e=>close(e.reason||'Voice connection closed. Start again to reconnect.')
    ws.onerror=()=>close('Voice connection unavailable. Check LiveKit setup.')

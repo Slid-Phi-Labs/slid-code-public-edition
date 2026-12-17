@@ -159,3 +159,14 @@ main[data-speaker="B"]{--speaker-color:181 147 255}
 #depotDialog label{display:block}
 @media(prefers-reduced-motion:reduce){#voiceGlow{display:none}}
 @media(max-width:600px){#floor{gap:3px;padding:4px}#floor span,#motion{font-size:11px;padding:4px 6px}}
+
+/* Dual calls keep each model anchored on its own side of the stage. */
+#floor:has(#speakerB:not([hidden])){display:grid;grid-template-columns:minmax(0,1fr) auto auto minmax(0,1fr)}
+#floor[hidden]{display:none!important}
+#floor #speakerA{order:-1;justify-self:start;max-width:100%}
+#floor #speakerB{order:2;justify-self:end;max-width:100%}
+@media(max-width:600px){
+ #floor:has(#speakerB:not([hidden])){grid-template-columns:minmax(0,1fr) auto minmax(0,1fr)}
+ #floor:has(#speakerB:not([hidden])) #motion{grid-row:2;grid-column:2;justify-self:center}
+ #floor:has(#speakerB:not([hidden])) #speakerB{grid-row:1;grid-column:3}
+}

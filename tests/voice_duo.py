@@ -42,6 +42,27 @@ with tempfile.TemporaryDirectory() as temp, sync_playwright() as pw:
         expect(page.locator('#voice option')).to_have_count(8)
         page.once('dialog',lambda dialog:dialog.accept())
         page.locator('#partner').select_option('standard')
+        for width in (390,1366):
+            page.set_viewport_size({'width':width,'height':820})
+            page.wait_for_timeout(200)
+            assert page.evaluate('''() => {
+              const [a,u,b,f]=['speakerA','speakerYou','speakerB','floor'].map(id=>document.getElementById(id).getBoundingClientRect())
+              return a.width>0 && b.width>0 && a.right<=u.left && b.left>=u.right && a.left-f.left<18 && f.right-b.right<18 && Math.abs(a.top-b.top)<4
+            }'''),width
+        print('Model positions verified at 390 and 1366 px',flush=True)
+        page.evaluate('''() => {
+          window.oldCall=new WebSocket('ws://'+location.host+'/conversation')
+          oldCall.onopen=()=>oldCall.send(sessionStorage.getItem('slid'))
+          oldCall.onmessage=e=>{if(JSON.parse(e.data).kind==='ready')window.firstReady=true}
+          oldCall.onclose=e=>window.previousClose=e.code
+        }''')
+        page.wait_for_function('window.firstReady===true',timeout=35000)
+        assert page.evaluate('''() => new Promise(resolve=>{
+          const invalid=new WebSocket('ws://'+location.host+'/conversation')
+          invalid.onopen=()=>invalid.send('invalid')
+          invalid.onclose=e=>resolve(e.code===1008 && oldCall.readyState===1)
+        })''')
+        print('Invalid login rejected without displacing call',flush=True)
         page.evaluate('''() => {
           window.observed=[]
           setInterval(()=>{
@@ -53,6 +74,9 @@ with tempfile.TemporaryDirectory() as temp, sync_playwright() as pw:
         }''')
         page.locator('#wave').click()
         expect(page.locator('#status')).to_contain_text('Speaking',timeout=30000)
+        page.wait_for_function('window.previousClose===4001',timeout=5000)
+        print('Reconnected with the first socket still open',flush=True)
+        expect(page.locator('#status')).to_contain_text('Listening',timeout=15000)
         page.evaluate('b=>feed(b)',base64.b64encode(audio.read_bytes()).decode())
         def wait(expr,timeout):
             until=time.monotonic()+timeout/1000
@@ -61,7 +85,11 @@ with tempfile.TemporaryDirectory() as temp, sync_playwright() as pw:
                 page.wait_for_timeout(120)
             raise AssertionError((expr,page.locator('#status').inner_text(),errors))
         wait("observed.some(x=>x[0]==='You')",timeout=20000)
-        wait("observed.some(x=>x[0]==='B')",timeout=150000)
+        wait("document.querySelector('#thread article.user')",timeout=18000)
+        print('Speech submitted',flush=True)
+        wait("observed.some(x=>x[0]==='A' && x[1]!=='You') && document.querySelector('#thread article:not(.user)')",timeout=65000)
+        print('First reply received',flush=True)
+        wait("observed.some(x=>x[0]==='B')",timeout=85000)
         expect(page.locator('#thread article:not(.user)')).to_have_count(2,timeout=60000)
         wait("!document.querySelector('#floor .lit')",timeout=60000)
         print('Speech levels and labels:',page.evaluate('''() => Object.fromEntries(['You','A','B'].map(k=>[k,[...new Set(observed.filter(x=>x[0]===k).map(x=>x[1]))].concat(new Set(observed.filter(x=>x[0]===k).map(x=>x[2])).size)]))'''))
