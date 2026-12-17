@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Slid Code · Shared Workspace</title><meta name="theme-color" content="#050b16"><link rel="icon" href="/favicon.ico"><link rel="stylesheet" href="/style.css">
+<script type="module" src="/app.js"></script></head>
+<body>
+<aside>
+<div class="brand"><img src="/sp.png" alt="Slid Phi Labs"><div>Slid <b>Code</b><small>SLID PHI LABS</small></div></div>
+<button id="reset"><span>＋</span> New conversation</button>
+<div class="sessionbar"><select id="sessions" aria-label="Saved conversations"><option value="">New conversation</option></select><button id="forget" title="Delete this conversation">Delete</button></div>
+<button id="pauseJob" hidden>Pause after current action</button>
+<nav id="access"><button id="mailOpen">Mail</button><button id="places">Open folder</button><button id="drive">Google Drive</button><button id="browse">Browser</button><button id="vault">Vault</button><button id="appSource" data-source="app">App source</button></nav>
+<section><h2>Workspace <button id="depotOpen">GitDepot</button></h2><strong id="folder">Connecting…</strong><div id="files"></div></section>
+<section><h2>Connections</h2><div id="tools"></div></section>
+<div class="bottom"><button id="pairAndroid">Pair Android <span>↗</span></button><button id="setup">Connection guide <span>↗</span></button></div>
+</aside>
+<main><div id="voiceGlow" aria-hidden="true"></div>
+<header><button id="menu" aria-label="Toggle workspace" aria-expanded="false">☰</button><span class="crumb">Workspace &nbsp; / &nbsp; <b id="project">Local</b></span><label id="engine">Model <select id="speed" aria-label="Model"><option value="fast">GPT-4.1 mini · Fast</option><option id="standard" value="standard">Codex</option><option value="claude">Claude…</option><option value="llama">Meta Llama…</option><option value="grok">Grok…</option><option value="add">Connect model…</option></select></label><span id="model" hidden></span><label id="duo" title="Multi-model shared workspace">MMSW <select id="partner" aria-label="Second model"><option value="">Solo</option></select></label><button id="sound" aria-pressed="false">Audio off</button></header>
+<div id="floor" hidden><span id="speakerYou">You</span><span id="speakerA"></span><span id="speakerB"></span><button id="motion" aria-pressed="true">Reactive</button></div><div id="scroll">
+<div id="welcome">
+<div class="kicker">SLID PHI LABS</div>
+<h1>What are we <em>building?</em></h1>
+<p>Speak or type to work on your project.</p>
+<button id="wave" aria-label="Start voice conversation"><span class="signal"><canvas width="1320" height="284"></canvas><img src="/wings.png" alt=""></span><span id="listen">Start voice conversation</span></button>
+<div id="suggest"></div>
+</div>
+<div id="thread" role="log" aria-label="Conversation" aria-live="polite"></div>
+</div>
+<footer><div class="voicebar"><label for="voice">Voice</label><select id="voice" aria-label="Voice"></select><select id="secondVoice" aria-label="Second model voice" hidden></select><select id="timing" aria-label="Pause before sending speech" title="Pause before sending speech"><option value="300">Quick</option><option value="1100" selected>Natural</option><option value="2200">Patient</option><option value="-1">Manual</option></select><button id="finishSpeech" hidden>Send speech</button><button type="button" id="preview">▷ Preview</button><button id="manage">Connections</button></div><button id="exitRemote" hidden></button><div id="status" role="status"></div>
+<form><textarea aria-label="Message" placeholder="Ask Slid Code…" rows="2" maxlength="12000"></textarea>
+<div class="controls"><button type="button" id="mic" title="Start a voice conversation"><svg viewBox="0 0 24 24" width="17" aria-hidden="true"><rect x="9" y="2" width="6" height="13" rx="3"/><path d="M5 10v2a7 7 0 0 0 14 0v-2M12 19v3M8 22h8"/></svg><span>Start voice</span></button><span class="hint">Enter to send</span><button id="send" type="submit" aria-label="Send message">↑</button></div></form>
+<div class="note"><label for="auto">Auto-approve</label> <select id="auto"><option value="off">Off · Ask each time</option><option value="reads">GitHub &amp; GitLab reads</option><option value="edits">Reads + file edits</option><option value="all">All actions</option></select> <span id="policy">Manual review</span></div></footer>
+</main>
+<dialog id="android"><button class="done">Close</button><h2>Pair Android</h2>
+<p>Open Slid Code on a phone connected to this PC’s Wi-Fi. Pairing grants access to your coding session, including commands and files. Only pair your own device.</p>
+<p id="pairState" role="status"></p><div class="choices"><button id="startPair">Show pairing code</button><button id="stopPair">Disconnect phone</button></div>
+<p>Codes expire in five minutes. Keep this window running. If Windows asks for network access, allow private networks only.</p></dialog>
+<dialog id="folders"><button class="done">Close</button><h2>Open a workspace</h2>
+<p>Choose a trusted folder. Slid Code can read its text files and make changes under your approval settings. Changes to synced files will appear in Google Drive.</p>
+<div class="choices"><button data-source="pc">Choose Windows folder…</button><button data-source="drive">My Drive</button><button data-source="shared">Shared drives</button><button data-source="home">Startup project</button></div>
+<p id="folderResult" role="status"></p></dialog>
+<dialog id="safe"><button class="done">Close</button><h2>Windows vault</h2>
+<p>Protected by Windows for your user account. Use a non-sensitive label. Labels and site origins are visible. Programs running as you can access this vault.</p>
+<div id="saved"></div><h3>Save an entry</h3>
+<label>Label<input id="entryLabel" maxlength="70" autocomplete="off"></label>
+<label>Type<select id="entryKind"><option value="password">Website password</option><option value="key">API key</option></select></label>
+<label>HTTPS site or API origin<input id="entrySite" placeholder="https://api.anthropic.com" autocomplete="off"></label>
+<label>Secret<input id="entrySecret" type="password" autocomplete="new-password"></label>
+<button id="storeEntry">Save encrypted</button><p id="vaultResult" role="status"></p></dialog>
+<dialog id="web"><button class="done">Close panel</button><h2>Headless browser</h2>
+<p>Isolated session. Use visible text for links and labels for form fields. Only use the vault for passwords. After a vault fill, agent control stays locked until you end this browser session.</p>
+<label>Public URL<input id="webUrl" type="url" placeholder="https://example.com"></label>
+<div class="choices"><button data-web="open">Open</button><button data-web="back">Back</button><button data-web="inspect">Read page</button><button data-web="close">End browser</button></div>
+<label>Target label or link text<input id="webTarget" autocomplete="off"></label>
+<label>Non-secret text<input id="webText" autocomplete="off"></label>
+<div class="choices"><button data-web="click">Click</button><button data-web="fill">Fill field</button><button data-web="press">Press Enter</button></div>
+<label>Saved password<select id="passwordChoice"></select></label><button data-web="password">Fill on matching site</button>
+<p id="webResult" role="status"></p><pre id="webPage"></pre></dialog>
+<dialog id="connections"><button id="dismiss" aria-label="Close connections">×</button><h2>Connections</h2>
+<p>Check access on this server. GitHub opens a new working copy and leaves the original untouched.</p>
+<div id="checks"></div>
+<div id="repository"><h3>GitHub workspace</h3><button id="fetchRepos">Load my repositories</button><select id="repos" required aria-label="GitHub repository" hidden></select><button id="reviewRepo" hidden>Review on GitHub</button><button id="clone" hidden>Clone and open</button>
+<button id="editRepo" hidden>Use for edits</button>
+<details id="actionsPanel" hidden><summary>GitHub Actions &amp; repository API</summary>
+<select id="workflowOp" aria-label="GitHub action">
+<option value="GET actions/workflows">List workflows</option><option value="GET actions/runs">List workflow runs</option><option value="GET actions/runs/{id}/jobs">List jobs</option><option value="GET actions/artifacts">List artifacts</option><option value="GET actions/caches">List caches</option><option value="POST actions/workflows/{id}/dispatches">Run workflow</option><option value="POST actions/runs/{id}/rerun">Re-run workflow</option><option value="POST actions/runs/{id}/rerun-failed-jobs">Re-run failed jobs</option><option value="POST actions/runs/{id}/cancel">Cancel run</option><option value="PUT actions/workflows/{id}/enable">Enable workflow</option><option value="PUT actions/workflows/{id}/disable">Disable workflow</option><option value="DELETE actions/runs/{id}">Delete run</option><option value="GET branches">Branches</option><option value="GET issues">Issues</option><option value="GET pulls">Pull requests</option><option value="GET releases">Releases</option><option value="custom">Custom repository REST request</option>
+</select><input id="workflowId" placeholder="Workflow or run ID" aria-label="Workflow or run ID" hidden>
+<input id="workflowRef" placeholder="Branch or tag" aria-label="Workflow ref" hidden>
+<select id="ghMethod" aria-label="REST method" hidden><option>GET</option><option>POST</option><option>PATCH</option><option>PUT</option><option>DELETE</option></select>
+<input id="ghPath" placeholder="Repository endpoint, e.g. pulls/42" aria-label="Endpoint" hidden><input id="ghBody" placeholder="JSON inputs or body (optional)" aria-label="JSON body" hidden>
+<button id="performGithub">Review request</button></details></div>
+<h3>Tool library</h3>
+<select id="library" aria-label="Available tools"></select><button id="discover">Discover tools</button> <button id="notes">Saved notes</button>
+<pre id="schemas" hidden></pre>
+<h3>Search with Tavily</h3><input id="query" placeholder="Search for tools or documentation" aria-label="Search with Tavily"><button id="searchTools">Search</button><div id="results"></div>
+<h3>MCP servers</h3>
+<select id="preset" aria-label="MCP preset"><option value="">Custom server</option><option value="openai">OpenAI Docs</option><option value="aws">AWS Knowledge</option><option value="microsoft">Microsoft Learn</option><option value="deepwiki">DeepWiki · GitHub docs</option><option value="cloudflare">Cloudflare Docs</option><option value="context7">Context7</option></select>
+<select id="kind" aria-label="Connection type"><option value="mcp">MCP · Streamable HTTP</option><option value="apis">HTTP API · GET</option></select>
+<input id="toolname" placeholder="Tool name" aria-label="Tool name"><input type="url" id="toolurl" placeholder="https://example.com/mcp" aria-label="Endpoint URL">
+<p>Use trusted endpoints only. No credentials in URLs. Adding tools starts a new chat. API calls require approval.</p>
+<label id="rememberRow"><input type="checkbox" id="remember" checked> Remember this connection on this PC</label>
+<button id="attach">Connect tool</button><p id="feedback" role="status"></p>
+</dialog>
+<dialog id="models"><button id="closeModels" aria-label="Close models">Close</button><h2>Connect a model</h2>
+<label>Provider<select id="provider"><option value="claude">Claude · Anthropic</option><option value="ollama">Ollama · local models</option><option value="livekit">LiveKit Inference · Grok and more</option><option value="xai">Grok · xAI direct</option><option value="openrouter">OpenRouter</option><option value="openai">OpenAI</option><option value="custom">Custom · OpenAI-compatible</option></select></label>
+<label>Model ID<input id="modelName" list="localChoices" autocomplete="off"></label><datalist id="localChoices"></datalist>
+<label id="endpointRow" hidden>Chat completions URL<input type="url" id="modelUrl" placeholder="http://localhost:1234/v1/chat/completions"></label>
+<label id="vaultKeyRow">Saved API key<select id="vaultKey"><option value="">Use server or entered key</option></select></label>
+<label id="keyRow">API key · optional if configured on server<input autocomplete="off" type="password" id="modelKey"></label>
+<p>Testing sends a small request and may incur charges. Keys stay in server memory for this session. Switching keeps this conversation. MMSW shares context with both selected models. Prompts and tool results go to this provider.</p>
+<button id="connectModel">Test and use</button><p id="modelFeedback" role="status"></p></dialog>
+<dialog id="guide"><button id="close" aria-label="Close">×</button><h2>Connection guide</h2>
+<p id="details"></p>
+<h3>Conversations and MMSW</h3><p>New conversation keeps your old chats in this workspace. Delete removes the selected conversation. Closing the window leaves authorized work running while this host stays awake. Use Pause to stop after the active step. A restart preserves history and cancels old approvals.</p><p>Select a second model under MMSW for sequential replies. Both providers see the shared context. Only your voice can interrupt playback. Select Solo to work with one model.</p><h3>Choose a project</h3><p>Drop a trusted project folder onto start.cmd, or run <code>node server.mjs "path/to/project"</code>. Stop the previous session first.</p>
+<h3>Voice and privacy</h3><p>Start voice opens a live microphone stream to LiveKit Inference. Deepgram transcribes speech and Cartesia speaks replies. Pauses automatically send your words to the coding agent. Interrupt by talking. Say “end call” or use End call to disconnect. Audio uses account credits. The mic pauses for approvals.</p>
+<h3>Models and extensions</h3><p>Codex uses your local sign-in. Fast uses GPT-4.1 mini via LiveKit Inference for prompts and tool results. Select Codex for the configured coding model. GitHub supports issues, comments and draft pull requests. Run commands, edit files, create branches, commit and push after review. Approved commands run with your OS permissions. For GitLab, MCP servers, test commands or HTTP APIs, see README.md. Restart after configuration.</p>
+<p>Only use trusted projects and extensions. Prompts, file contents and tool results can reach the selected model.</p></dialog>
+<div id="fileHint" role="tooltip" hidden></div>
+<dialog id="document"><button class="done">Close</button><h2 id="docTitle"></h2><p id="docInfo"></p><button id="popDoc">Open in new window</button> <button id="askDoc">Ask Slid Code</button><div id="docBody"></div></dialog>
+<dialog id="mailBox"><button class="done">Close</button><h2>Mail</h2>
+<select id="mailRole" aria-label="Mailbox"><option value="user">My mailbox</option><option value="agent">Agent mailbox</option></select>
+<button id="inbox">Inbox</button> <button id="compose">Compose</button>
+<p id="mailStatus" role="status"></p>
+<details id="mailSetup"><summary>Account settings</summary>
+<p>Use a separate address for the agent. Only the agent mailbox is available to chat tools. Each mail action needs review.</p>
+<label>Email<input type="email" id="mailAddress"></label><label>App password<input id="mailPass" type="password" autocomplete="new-password"></label>
+<label>IMAP host (TLS 993)<input id="imap" placeholder="imap.example.com"></label><label>SMTP host<input id="smtp" placeholder="smtp.example.com"></label>
+<select id="smtpPort" aria-label="SMTP port"><option value="465">TLS 465</option><option value="587">STARTTLS 587</option></select>
+<button id="connectMail">Verify and save</button> <button id="removeMail">Disconnect</button></details>
+<div id="messages"></div><pre id="letter"></pre>
+<section id="draft" hidden><label>To<input id="to" type="email"></label><label>Subject<input id="subject"></label><textarea id="bodyText" rows="8" placeholder="Write a message"></textarea><button id="sendMail">Review and send</button></section></dialog>
+<dialog id="depotDialog"><button class="done">Close</button><h2>GitDepot</h2><p id="depotState" role="status"></p>
+<details><summary>Choose a hub</summary><p>Local runs privately on this PC. Connect an existing team with its HTTPS address and member key. Hub selection is saved per workspace.</p>
+<label>Hub origin<input type="url" id="depotUrl" placeholder="https://hub.example.com"></label><label>Member key<input id="depotKey" type="password" autocomplete="off"></label>
+<button id="depotConnect">Connect team</button> <button id="depotLocal">Use local hub</button></details>
+<h3>Publish a file</h3><label>Workspace path<input id="depotFile" placeholder="results/report.json"></label>
+<label>Artifact name<input id="depotName" placeholder="report-v1"></label>
+<button id="depotPublish">Review upload</button> <button id="depotRefresh">Refresh inventory</button><div id="depotItems"></div></dialog></body></html>

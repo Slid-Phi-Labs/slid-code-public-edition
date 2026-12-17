@@ -1,0 +1,1 @@
+{"type":"object","additionalProperties":false,"properties":{"text":{"type":"string"},"tool":{"type":"string"},"args":{"type":"string"}},"required":["text","tool","args"]}
