@@ -119,6 +119,32 @@ function say(name,msg,cls=''){
  const box=element($('#thread'),'article','',cls)
  element(box,'label',name);element(box,'div',msg);scroll()
 }
+// Use the playback clock, not wall time, so a buffered voice waits its turn.
+function showReply(a,followAudio){
+ const text=a.text||''
+ if(!followAudio||reduced.matches||text.includes('```')||!text.trim())return say(a.speaker,text)
+ const box=element($('#thread'),'article','')
+ element(box,'label',a.speaker)
+ const skip=element(box,'button','Show full reply','showReply')
+ const body=element(box,'div','')
+ const words=[...text.matchAll(/\S+\s*/gu)]
+ let visible=0,finished=false
+ function reveal(count){
+  if(finished||count<=visible)return
+  const pane=$('#scroll'),pinned=pane.scrollHeight-pane.scrollTop-pane.clientHeight<65
+  const last=words[Math.min(count,words.length)-1]
+  body.textContent=text.slice(0,last.index+last[0].length)
+  visible=count
+  if(pinned)scroll()
+ }
+ function finish(){
+  if(finished)return
+  reveal(words.length);finished=true;skip.remove()
+ }
+ skip.onclick=finish
+ reveal(1);scroll()
+ return {finish,progress(fraction){reveal(1+Math.floor(fraction*words.length))}}
+}
 function review(p){
  const el=element($('#thread'),'article','','review')
  element(el,'label','Review · '+p.tool)
@@ -191,7 +217,7 @@ $('#auto').onchange=()=>{
 }
 async function submit(data,actions){
  if(busy||!ready)return
- const current=call,stamp=generation
+ const current=call,stamp=generation,displayed=[]
  busy=true;sync();if(actions)actions.hidden=true
  silence();call?.interrupt();clearSpeaker()
  status.textContent=$('#partner').value?'MMSW · Taking turns…':'Working…'
@@ -201,9 +227,9 @@ async function submit(data,actions){
    session=activeId=made.session;sync()
   }
   let shown=0
-  const spoken=a=>({speaker:a.speaker,voice:$(a.seat===1?'#secondVoice':'#voice').value,text:a.text})
+  const spoken=a=>({caption:a.caption,speaker:a.speaker,voice:$(a.seat===1?'#secondVoice':'#voice').value,text:a.text})
   const r=await api('turn',{session,remoteRepo,...data,stream:true,partner:$('#partner').value,mode:$('#auto').value,fast:currentModel==='fast',modelId:['fast','standard'].includes(currentModel)?undefined:currentModel},answer=>{
-   shown++;say(answer.speaker,answer.text)
+   shown++;answer.caption=showReply(answer,current?call===current&&generation===stamp:voice);displayed.push(spoken(answer))
    if(current&&call===current&&generation===stamp)current.speak([spoken(answer)])
    status.textContent='Second model is thinking…'
   })
@@ -214,7 +240,7 @@ async function submit(data,actions){
    if(e.output)element(d,'pre',e.output)
   }
   const answers=r.answers?.length?r.answers.slice(shown):[{speaker:modelLabel('#speed'),text:r.text}]
-  for(const a of answers)say(a.speaker,a.text)
+  for(const a of answers)a.caption=showReply(a,!pending&&(current?call===current&&generation===stamp:voice))
   const speech=answers.map(spoken)
   if(r.retryRepo){
    const retry=element($('#thread'),'button','List '+r.retryRepo+' again')
@@ -224,7 +250,7 @@ async function submit(data,actions){
    const pick=element($('#thread'),'button','Choose GitHub repository')
    pick.onclick=()=>{openConnections();$('#fetchRepos').click()}
   }
-  if(!current&&voice&&r.text)playReply(api,shown?r.answers.map(spoken):speech,$('#voice').value,{speaking:lightSpeaker,level:levelSpeaker,idle:clearSpeaker}).catch(e=>{status.textContent=e.message})
+  if(!current&&voice&&r.text)playReply(api,[...displayed,...speech],$('#voice').value,{speaking:lightSpeaker,level:levelSpeaker,idle:clearSpeaker}).catch(e=>{status.textContent=e.message})
   status.textContent=''
   if(pending){review(pending);call?.pause(true)}
   else{call?.pause(false);if(r.events.some(e=>/edit|mkdir|delete|move|command|restore/.test(e.name)))refresh().catch(e=>{status.textContent=e.message})}
@@ -232,7 +258,7 @@ async function submit(data,actions){
    status.textContent=pending?'Mic paused · Review this action':liveText()
    if(stamp===generation)call.speak(pending?[...speech.slice(0,-1),{...speech.at(-1),text:'Please review the '+pending.tool+' action on screen.'}]:speech)
   }
- }catch(e){status.textContent=e.message;if(actions)actions.hidden=false;if(pending&&!$('.actions button:enabled'))review(pending)}
+ }catch(e){if(!current)for(const item of displayed)item.caption?.finish();status.textContent=e.message;if(actions)actions.hidden=false;if(pending&&!$('.actions button:enabled'))review(pending)}
  finally{busy=false;sync();listSessions().catch(()=>{});if(!pending&&!call)input.focus();if(call&&queued&&!pending){const text=queued;queued='';sendVoice(text)}}
 }
 $('form').onsubmit=e=>{

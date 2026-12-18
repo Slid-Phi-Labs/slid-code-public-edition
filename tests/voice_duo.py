@@ -64,8 +64,9 @@ with tempfile.TemporaryDirectory() as temp, sync_playwright() as pw:
         })''')
         print('Invalid login rejected without displacing call',flush=True)
         page.evaluate('''() => {
-          window.observed=[];window.marks={};
+          window.partialReply=false;window.observed=[];window.marks={};
           setInterval(()=>{
+            if(document.querySelector('#thread .showReply'))window.partialReply=true
             const who=document.querySelector("main").dataset.speaker
             const glow=+getComputedStyle(document.querySelector("#voiceGlow")).opacity
             const lit=document.querySelector("#floor .lit")?.textContent
@@ -95,6 +96,7 @@ with tempfile.TemporaryDirectory() as temp, sync_playwright() as pw:
         wait("observed.some(x=>x[0]==='B')",timeout=85000)
         expect(page.locator('#thread article:not(.user)')).to_have_count(2,timeout=60000)
         wait("!document.querySelector('#floor .lit')",timeout=60000)
+        assert page.evaluate("partialReply && !document.querySelector('#thread .showReply') && [...document.querySelectorAll('#thread article:not(.user) div')].every(el=>el.textContent.trim().length>0)")
         print('Speech levels and labels:',page.evaluate('''() => Object.fromEntries(['You','A','B'].map(k=>[k,[...new Set(observed.filter(x=>x[0]===k).map(x=>x[1]))].concat(new Set(observed.filter(x=>x[0]===k).map(x=>x[2])).size)]))'''))
         print(page.evaluate('marks'),flush=True);assert not errors,errors
         browser.close()

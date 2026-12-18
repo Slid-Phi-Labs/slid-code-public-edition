@@ -112,3 +112,18 @@ test('natural timing counts silence spent waiting for a final transcript',async 
  tick(1);assert.equal(entries('message').length,1)
  assert.ok(turnDelay('What we have to do is',700)>=2800)
 })
+
+test('caption progress follows playback and interruption reveals queued text',async t=>{
+ const {call,message,tick,nodes}=await rig(t)
+ const seen=[],done=[]
+ const line=speaker=>({text:'one two three',speaker,caption:{progress:f=>seen.push([speaker,f]),finish:()=>done.push(speaker)}})
+ call.speak([line('A'),line('B')])
+ message('audio',null,{turn:1,pcm:'AAAAAA=='})
+ message('done',null,{turn:1})
+ tick(25);tick(60)
+ assert.ok(seen.some(([speaker,f])=>speaker==='A'&&f>0&&f<1))
+ assert.ok(!seen.some(([speaker])=>speaker==='B'))
+ call.interrupt()
+ assert.deepEqual(done,['A','B'])
+ assert.ok(nodes[0].stopped)
+})

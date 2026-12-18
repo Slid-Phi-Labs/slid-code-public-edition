@@ -19,6 +19,7 @@ export function conversation(key,hooks){
  let timer,watchdog,tail='',active=false,interim='',sendWhenFinal=false
  let lastVoice=-Infinity,speechSeen=false,quietAt=0,micAt=-1,volumeTimer,lightTimer,offTimer,analyser,samples
  let speaker='',lit=false,speaking=false
+ let line,startedAt=0
  const nodes=new Set(),queue=[]
  const send=msg=>{if(online&&ws.readyState===1)ws.send(JSON.stringify(msg))}
  function dark(){
@@ -38,6 +39,11 @@ export function conversation(key,hooks){
    lit=true;hooks.speaking(speaker)
    if(hooks.level&&analyser){
     const level=()=>{
+     if(line?.caption){
+      const duration=complete?next-startedAt:Math.max(next-startedAt,line.text.trim().split(/\s+/).length*.35)
+      const fraction=Math.max(0,Math.min(1,(ctx.currentTime-startedAt)/Math.max(.01,duration)))
+      line.caption.progress(line.from+(line.to-line.from)*fraction)
+     }
      analyser.getFloatTimeDomainData(samples)
      let sum=0
      for(const x of samples)sum+=x*x
@@ -49,6 +55,7 @@ export function conversation(key,hooks){
   lightTimer=setTimeout(start,Math.max(0,1000*(at-ctx.currentTime)))
  }
  function interrupt(){
+  line?.caption?.finish();line=null;for(const item of queue)item.caption?.finish()
   turn++;next=0;complete=false;speaking=false;queue.length=0
   dark()
   for(const node of nodes){node.onended=null;node.stop()}
@@ -73,14 +80,21 @@ export function conversation(key,hooks){
    const raw=typeof line==='string'?line:line.text
    if(!raw?.trim())continue
    const content=raw.replace(/\x60{3}[\s\S]*?\x60{3}/g,'Code is on screen.').replace(/[*#\x60]/g,'').trim()||'See the screen.'
-   for(const chunk of content.match(/[\s\S]{1,880}(?:\s|$)|[\s\S]{1,880}/g)||[])queue.push({text:chunk,voice:line.voice||hooks.voice(),speaker:line.speaker||'Slid Code'})
+   let offset=0
+   for(const chunk of content.match(/[\s\S]{1,880}(?:\s|$)|[\s\S]{1,880}/g)||[]){
+    const from=offset/content.length
+    offset+=chunk.length
+    queue.push({text:chunk,voice:line.voice||hooks.voice(),speaker:line.speaker||'Slid Code',caption:line.caption,from,to:offset/content.length})
+   }
   }
   if(!speaking)advance()
  }
  function advance(){
   dark()
+  if(line?.to===1)line.caption?.finish()
+  line=null;startedAt=0
   if(!queue.length){speaking=false;hooks.idle();return}
-  const line=queue.shift()
+  line=queue.shift()
   speaker=line.speaker;turn++;complete=false;speaking=true
   send({op:'speak',turn,voice:line.voice,text:line.text})
  }
@@ -97,6 +111,7 @@ export function conversation(key,hooks){
    else offTimer=setTimeout(()=>{if(token===turn&&!nodes.size)dark()},115)
   }
   next=Math.max(ctx.currentTime+.025,next)
+  if(!startedAt)startedAt=next
   nodes.add(node);node.start(next);indicate(next);next+=buffer.duration
  }
  function pause(on){
