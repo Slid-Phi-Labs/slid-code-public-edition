@@ -84,7 +84,7 @@ async function refresh(initial=false){
  $('#sound').disabled=!voiceAvailable||!!call
  if(!call)$('#listen').textContent=voiceAvailable?'Start voice conversation':'LiveKit unavailable · Open connection guide'
  $('#preview').disabled=!$('#voice').value
- $('#depotOpen').hidden=$('#appSource').hidden=$('#mailOpen').hidden=!info.desktop;if(!initial)ready=true;sync()
+ $('#conductorOpen').hidden=$('#appSource').hidden=$('#mailOpen').hidden=!info.desktop;if(!initial)ready=true;sync()
 }
 function updatePartners(){
  const picker=$('#partner'),previous=picker.value
@@ -265,6 +265,10 @@ async function submit(data,actions){
   const answers=r.answers?.length?r.answers.slice(shown):[{speaker:modelLabel('#speed'),text:r.text}]
   for(const a of answers)a.caption=showReply(a,!building&&!pending&&(current?call===current&&generation===stamp:voice))
   const speech=answers.map(spoken)
+  if(r.conductorId){
+   const open=element($('#thread'),'button','Build in Conductor')
+   open.onclick=()=>{$('#conductorOpen').click()}
+  }
   if(r.retryRepo){
    const retry=element($('#thread'),'button','List '+r.retryRepo+' again')
    retry.onclick=()=>{if(!busy&&!pending)submit({reviewRepo:r.retryRepo,message:'List this GitHub repository again. Select only paths in the returned tree.'})}
@@ -815,7 +819,7 @@ function drawQuick(){
   await showFolder(path);query.value='';tab='files';drawQuick();query.focus()
  }
  if(tab!=='files'){
-  for(const id of ['places','drive','browse','mailOpen','depotOpen','vault','appSource','manage']){
+  for(const id of ['places','drive','browse','mailOpen','conductorOpen','vault','appSource','manage']){
    const b=$('#'+id)
    if(!b.hidden&&!b.disabled&&match(b.textContent))row(b.textContent,'Open',()=>{quick.close();b.click()})
   }
@@ -857,7 +861,7 @@ async function showDoc(file){
  const version=++docVersion,dlg=$('#document'),body=$('#docBody')
  $('#docTitle').textContent=file;$('#docInfo').textContent='Opening preview…';body.replaceChildren()
  $('#popDoc').disabled=true;dlg.showModal()
- $('#depotFile').value=file;$('#depotName').value=''
+
  $('#askDoc').onclick=()=>{dlg.close();fill('Review '+file+' and explain what you would improve.')}
  try{
   const m=await api('preview',{file})
@@ -944,43 +948,77 @@ $('#sendMail').onclick=async()=>{
   }
  }finally{$('#sendMail').disabled=false}
 }
-const depotState=$('#depotState')
-let hubName='',depotBusy=false
-async function depotAction(action,fields={}){
- if(depotBusy)return
- for(const b of $('#depotDialog').querySelectorAll('button:not(.done)'))b.disabled=true
- depotBusy=true;depotState.textContent='Checking GitDepot…'
+
+const panel=$('#conductorPanel'),taskState=$('#conductorState')
+let working=false,reviewed=null
+async function changeProject(target){
+ canSwitch()
+ const helper=$('#partner').value
+ $('#reset').click();remoteRepo='';$('#exitRemote').hidden=true
+ $('#auto').value='off';$('#auto').onchange()
+ workspaceId=target.workspace;sessionStorage.setItem('workspace',workspaceId)
+ await refresh();$('#partner').value=helper;sync()
+ const items=await listSessions()
+ if(items.length)await restore(items[0].id)
+ panel.close();document.body.classList.remove('open')
+}
+async function conduct(action,fields={}){
+ if(working)return
+ working=true;taskState.textContent='Checking Conductor…'
+ for(const b of panel.querySelectorAll('button:not(.done)'))b.disabled=true
  try{
-  let r=await api('depot',{action,...fields})
-  const note=r.verified?'Verified '+(r.restored||r.published)+' · ':''
-  if(r.restored)await refresh()
-  if(!r.items)r=await api('depot',{action:'list'})
-  hubName=r.hub
-  depotState.textContent=note+hubName+' · '+r.team+' · '+r.items.length+' artifacts'
-  const list=$('#depotItems');list.replaceChildren()
-  for(const item of r.items){
-   const row=element(list,'section','')
-   element(row,'span',item.name+' · '+item.size.toLocaleString()+' bytes')
-   const restore=element(row,'button','Restore copy')
-   restore.disabled=!item.has_blob
-   restore.onclick=()=>{
-    const file=prompt('Restore to a new workspace path',item.name+'.copy')
-    if(file)depotAction('restore',{file,sha256:item.sha256})
+  if(['open','home','approve','reject','create'].includes(action))canSwitch()
+  if(['open','home'].includes(action)&&input.value.trim()&&!confirm('Switch workspaces and clear the unsent draft?'))return
+  const result=await api('conductor',{action,...fields})
+  if(action==='open'||action==='home'){
+   if(!panel.open)return
+   await changeProject(result)
+   if(action==='open'&&fields.build&&!pending&&!busy){
+    const message=result.intent
+    $('#welcome').hidden=true;say('You',message,'user')
+    submit({message})
+   }
+   return
+  }
+  if(action==='create')$('#intent').value=''
+  if(action==='approve'){await refresh();status.textContent='Merged locally. No remote push.'}
+  const data=action==='list'?result:await api('conductor',{action:'list'})
+  const rows=$('#taskRows');rows.replaceChildren()
+  $('#conductorHome').hidden=!data.currentTask
+  reviewed=null;$('#taskReview').hidden=true
+  taskState.textContent=data.current?data.repo+' / '+data.current+' · '+data.tasks.length+' tasks'+(data.currentTask?' · Working in '+data.currentTask:''):'Open the root of a Git repository with at least one commit.'
+  if(action==='approve')taskState.textContent='Merged into '+result.baseName+' locally. No remote push.'
+  for(const t of data.tasks){
+   const row=element(rows,'section','')
+   const label=element(row,'strong',t.intent)
+   element(label,'small',t.branch+' · '+t.status.replace('_',' '))
+   if(['open','in_review'].includes(t.status)){
+    const command=(text,fn)=>{element(row,'button',text).onclick=fn}
+    command('Open',()=>conduct('open',{id:t.id}))
+    command('Build',()=>{if(confirm('Send this task to Slid Code in its isolated workspace?'+String.fromCharCode(10)+t.intent))conduct('open',{id:t.id,build:true})})
+    command('Review',()=>conduct('review',{id:t.id}))
+    command('Reject',()=>{if(confirm('Reject '+t.branch+'? Files and branch will be retained.'))conduct('reject',{id:t.id})})
    }
   }
- }catch(e){depotState.textContent=e.message}finally{depotBusy=false;for(const b of $('#depotDialog').querySelectorAll('button:not(.done)'))b.disabled=false}
+  if(action==='review'){
+   reviewed=result
+   $('#reviewTitle').textContent=result.branch+' · '+result.review.summary
+   const nl=String.fromCharCode(10)
+   $('#conductorDiff').textContent=[...result.review.findings.map(f=>f.message),...result.diff.map(f=>f.hunks.join(nl))].join(nl)
+   $('#taskReview').hidden=false;$('#taskReview').scrollIntoView({block:'nearest'})
+  }
+  panel.dataset.repo=data.current||''
+ }catch(e){taskState.textContent=e.message;taskState.scrollIntoView({block:'nearest'})}
+ finally{
+  working=false
+  for(const b of panel.querySelectorAll('button:not(.done)'))b.disabled=false
+  $('#newTask').disabled=!panel.dataset.repo
+ }
 }
-$('#depotOpen').onclick=()=>{$('#depotDialog').showModal();depotAction('list')}
-$('#depotDialog').onclose=()=>{$('#depotKey').value=''}
-$('#depotRefresh').onclick=()=>depotAction('list')
-$('#depotLocal').onclick=()=>{if(confirm('Disconnect any saved team hub for this workspace and switch to local GitDepot?'))depotAction('local')}
-$('#depotConnect').onclick=()=>{
- const key=$('#depotKey').value;$('#depotKey').value=''
- depotAction('connect',{url:$('#depotUrl').value.trim(),key})
-}
-$('#depotPublish').onclick=()=>{
- const file=$('#depotFile').value.trim(),name=$('#depotName').value.trim()||file
- if(!file){depotState.textContent='Choose a workspace file to publish.';$('#depotFile').focus();return}
- if(!hubName||depotBusy){depotState.textContent='Wait for the hub to connect or refresh the inventory.';return}
- if(confirm('Publish '+file+' to '+hubName+' as '+name+'?'))depotAction('publish',{file,name})
+$('#conductorOpen').onclick=()=>{panel.showModal();$('#taskReview').hidden=true;reviewed=null;conduct('list')}
+$('#taskRefresh').onclick=()=>conduct('list')
+$('#conductorHome').onclick=()=>conduct('home')
+$('#newTask').onclick=()=>conduct('create',{intent:$('#intent').value.trim()})
+$('#mergeTask').onclick=()=>{
+ if(reviewed&&confirm('Merge the reviewed changes into '+reviewed.baseName+' locally?'))conduct('approve',{id:reviewed.id,tree:reviewed.tree})
 }

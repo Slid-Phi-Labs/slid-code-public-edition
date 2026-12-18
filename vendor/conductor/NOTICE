@@ -1,0 +1,1 @@
+Conductor task engine and review module. Copyright 2026 Corey Tasz. Apache-2.0. Compiled from src/tasks.ts and src/review.ts at revision 63798bb81e59473033feda251eb7ee2056c43d08. Slid Code supplies its own local Git and storage adapters.

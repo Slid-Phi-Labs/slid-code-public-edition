@@ -1,4 +1,4 @@
-﻿import os, tempfile, secrets, socket, time, subprocess, urllib.request
+import os, tempfile, secrets, socket, time, subprocess, urllib.request
 from pathlib import Path
 from playwright.sync_api import sync_playwright,expect
 with tempfile.TemporaryDirectory() as d,sync_playwright() as pw:
@@ -51,8 +51,8 @@ with tempfile.TemporaryDirectory() as d,sync_playwright() as pw:
   with page.expect_popup() as win:loc('#popDoc').click()
   expect(win.value.locator('body')).to_contain_text('clean test')
   win.value.close();loc('#document .done').click()
-  loc('#depotOpen').click();expect(loc('#depotState')).to_contain_text('Local GitDepot',timeout=18000)
-  loc('#depotDialog .done').click()
+  loc('#conductorOpen').click();expect(loc('#conductorState')).to_contain_text('Git repository',timeout=18000)
+  loc('#conductorPanel .done').click()
   loc('#mailOpen').click();expect(loc('#mailRole option')).to_have_count(2)
   loc('#mailBox .done').click()
   print('PASS preview, hover, popup and mailbox selector',flush=True)

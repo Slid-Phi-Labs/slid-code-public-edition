@@ -149,14 +149,14 @@ main[data-speaker="You"]{--speaker-color:248 190 87}
 main[data-speaker="B"]{--speaker-color:181 147 255}
 #voiceGlow{position:absolute;inset:0;z-index:-1;pointer-events:none;opacity:0;transition:opacity .18s linear;background:radial-gradient(ellipse 78% 65% at 48% 42%,rgb(var(--speaker-color)/.30),transparent 85%),linear-gradient(105deg,rgb(var(--speaker-color)/.11),transparent 40%,rgb(var(--speaker-color)/.1))}
 #floor{display:flex;align-items:center;gap:8px;min-height:40px;justify-content:center;border-bottom:1px solid #1c2b3c;padding:6px 12px}
-#floor[hidden],#depotOpen[hidden]{display:none}
+#floor[hidden],#conductorOpen[hidden]{display:none}
 #floor span,#motion{font-size:12px;color:#9eb3c7;border-radius:20px;border:1px solid #25374b;padding:4px 11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #floor .lit,#thread article label.lit{color:rgb(var(--speaker-color));border-color:rgb(var(--speaker-color)/.65);text-shadow:0 0 13px rgb(var(--speaker-color)/.75)}
 #floor .lit{box-shadow:0 0 16px rgb(var(--speaker-color)/.18);background:rgb(var(--speaker-color)/.11)}
 #motion{border:none;flex:none}
-#depotOpen{float:right;font:12px Plex,system-ui;color:#6ae1de;border:1px solid #315167;padding:3px 8px;border-radius:6px}
-#depotItems section{display:flex;gap:8px;align-items:center;justify-content:space-between;border-top:1px solid #27374b;padding:10px 0;overflow-wrap:anywhere}
-#depotDialog label{display:block}
+#conductorOpen{float:right;font:12px Plex,system-ui;color:#6ae1de;border:1px solid #315167;padding:3px 8px;border-radius:6px}
+#taskRows section{display:flex;gap:8px;align-items:center;justify-content:space-between;border-top:1px solid #27374b;padding:10px 0;overflow-wrap:anywhere}
+#conductorPanel label{display:block}
 @media(prefers-reduced-motion:reduce){#voiceGlow{display:none}}
 @media(max-width:600px){#floor{gap:3px;padding:4px}#floor span,#motion{font-size:11px;padding:4px 6px}}
 
@@ -193,3 +193,11 @@ form.dropReady{outline:2px dashed #77e1dc;outline-offset:3px;background:#102c38}
 #files button[draggable=true]{cursor:grab}
 #files button[draggable=true]:active{cursor:grabbing}
 #quickOpen:hover{border-color:#6adde0}
+
+#conductorPanel{width:min(760px,95vw)}
+#conductorPanel textarea{width:100%;display:block;margin:8px 0;padding:12px;border:1px solid #39516b;border-radius:10px;background:#091222}
+#taskRows section{flex-wrap:wrap}
+#taskRows strong{flex:1 1 220px}
+#taskRows small{display:block;color:#a4bbcd}
+#conductorDiff{max-height:38vh;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere}
+#newTask,#mergeTask{border-color:#b09254;color:#f4c66d}

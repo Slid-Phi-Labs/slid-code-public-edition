@@ -60,6 +60,7 @@ export function createAgent(ws,config,links,infer=model,store){
     }
     const output=(typeof result==='string'?result:JSON.stringify(result??null)).slice(0,24000)
     events.push({name:p.tool,output});s.history.push({role:'tool',name:p.tool,result:output})
+    if(p.tool==='conductor_create')return {...reply('Conductor task '+result.id+' created. Select Build in Conductor to work on its isolated branch.'),conductorId:result.id}
    }else if(!continuing){
     if(decision||typeof message!=='string'||!message.trim()||message.length>12000)throw Error('Enter a message of 1–12,000 characters')
     if(reviewRepo!==undefined&&!realRepo(reviewRepo))throw Error('Choose a GitHub repository first.')
@@ -148,7 +149,7 @@ export function createAgent(ws,config,links,infer=model,store){
   }finally{s.busy=false;save(session,s)}
  }
  function allowed(mode,tool){
-  if(['browser','depot_publish','depot_restore','learn_tool','mail_send','mail_read','mail_list'].includes(tool))return false
+  if(['browser','conductor_create','conductor_review','learn_tool','mail_send','mail_read','mail_list'].includes(tool))return false
   return mode==='all'||(['reads','edits'].includes(mode)&&['github','gitlab'].includes(tool))||mode==='edits'&&['edit','mkdir'].includes(tool)
  }
  async function turn(request,selected,pair=null,onAnswer){

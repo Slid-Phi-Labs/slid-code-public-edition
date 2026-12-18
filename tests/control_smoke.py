@@ -36,7 +36,7 @@ with tempfile.TemporaryDirectory() as temp,sync_playwright() as pw:
     if act=='connect':disconnected=False
     data={'email':'' if disconnected else 'team@example.org','messages':[{'uid':1,'from':'unit','subject':'sample mail'}],'text':'body'}
    elif op=='browser':data={'origin':'https://example.org','title':'Fixture','text':'test','controls':[],'closed':act=='close'}
-   elif op=='depot':data={'items':[{'name':'sample','size':10,'sha256':'a'*64}],'hub':'Test hub','team':'A'}
+   elif op=='conductor':data={'repo':'project','current':'main','tasks':[]}
    elif op=='phone':data={'enabled':act=='start'}
    elif op=='vault':data={'items':[]}
    elif op=='turn':data={'text':'Fixture reply','events':[]}
@@ -94,9 +94,8 @@ with tempfile.TemporaryDirectory() as temp,sync_playwright() as pw:
   for action in ['open','inspect','fill','click','press','back','password','close']:click('[data-web='+action+']')
   close('web')
   click('#vault');click('#storeEntry');close('safe')
-  click('#depotOpen');click('#depotRefresh');click('#depotDialog summary');click('#depotLocal');click('#depotConnect')
-  L('#depotFile').fill('file.txt');click('#depotPublish');click('#depotItems button');close('depotDialog')
-  print('mail, browser, vault, depot',flush=True)
+  click('#conductorOpen');click('#taskRefresh');L('#intent').fill('test');click('#newTask');close('conductorPanel')
+  print('mail, browser, vault, conductor',flush=True)
   for provider in ['claude','ollama','livekit','xai','openrouter','openai','custom']:
    L('#speed').select_option('add');L('#provider').select_option(provider);click('#connectModel');expect(L('#models')).to_be_hidden()
   click('#manage')
@@ -121,7 +120,7 @@ with tempfile.TemporaryDirectory() as temp,sync_playwright() as pw:
   for w in [1366,390]:
    page.set_viewport_size({'width':w,'height':820})
    if w<500:click('#menu')
-   for button,dlg in [('mailOpen','mailBox'),('places','folders'),('quickOpen','quick'),('browse','web'),('vault','safe'),('setup','guide'),('depotOpen','depotDialog'),('pairAndroid','android')]:
+   for button,dlg in [('mailOpen','mailBox'),('places','folders'),('quickOpen','quick'),('browse','web'),('vault','safe'),('setup','guide'),('conductorOpen','conductorPanel'),('pairAndroid','android')]:
     click('#'+button)
     assert L('#'+dlg).evaluate('e=>e.open && e.getBoundingClientRect().right<=innerWidth+1'),(w,dlg)
     page.keyboard.press('Escape')

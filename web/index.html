@@ -12,7 +12,7 @@
 <button id="pauseJob" hidden>Pause after current action</button>
 <button id="quickOpen" aria-haspopup="dialog"><span>Quick Open</span><kbd>Ctrl K</kbd></button>
 <nav id="access"><button id="mailOpen">Mail</button><button id="places">Open folder</button><button id="drive">Google Drive</button><button id="browse">Browser</button><button id="vault">Vault</button><button id="appSource" data-source="app">App source</button></nav>
-<section><h2>Workspace <button id="depotOpen">GitDepot</button></h2><strong id="folder">Connecting…</strong><div id="files" title="Click to preview or drag a file into your message"></div></section>
+<section><h2>Workspace <button id="conductorOpen">Conductor</button></h2><strong id="folder">Connecting…</strong><div id="files" title="Click to preview or drag a file into your message"></div></section>
 <section><h2>Connections</h2><div id="tools"></div></section>
 <div class="bottom"><button id="pairAndroid">Pair Android <span>↗</span></button><button id="setup">Connection guide <span>↗</span></button></div>
 </aside>
@@ -111,13 +111,15 @@
 <button id="connectMail">Verify and save</button> <button id="removeMail">Disconnect</button></details>
 <div id="messages"></div><pre id="letter"></pre>
 <section id="draft" hidden><label>To<input id="to" type="email"></label><label>Subject<input id="subject"></label><textarea id="bodyText" rows="8" placeholder="Write a message"></textarea><button id="sendMail">Review and send</button></section></dialog>
-<dialog id="depotDialog"><button class="done">Close</button><h2>GitDepot</h2><p id="depotState" role="status"></p>
-<details><summary>Choose a hub</summary><p>Local runs privately on this PC. Connect an existing team with its HTTPS address and member key. Hub selection is saved per workspace.</p>
-<label>Hub origin<input type="url" id="depotUrl" placeholder="https://hub.example.com"></label><label>Member key<input id="depotKey" type="password" autocomplete="off"></label>
-<button id="depotConnect">Connect team</button> <button id="depotLocal">Use local hub</button></details>
-<h3>Publish a file</h3><label>Workspace path<input id="depotFile" placeholder="results/report.json"></label>
-<label>Artifact name<input id="depotName" placeholder="report-v1"></label>
-<button id="depotPublish">Review upload</button> <button id="depotRefresh">Refresh inventory</button><div id="depotItems"></div></dialog><dialog id="quick" aria-label="Quick Open">
+<dialog id="conductorPanel" aria-labelledby="conductorTitle">
+<button class="done">Close</button><h2 id="conductorTitle">Conductor</h2>
+<p id="conductorState" role="status"></p>
+<button id="conductorHome" hidden>Return to project</button>
+<label>Task for Slid Code<textarea id="intent" rows="3" maxlength="6000" placeholder="Describe the change to build on a separate branch"></textarea></label>
+<button id="newTask">Create task</button> <button id="taskRefresh">Refresh</button>
+<p>Build opens a separate working folder from the latest local commit. Review shows its changes. Only you can merge.</p>
+<div id="taskRows"></div><div id="taskReview" hidden><h3 id="reviewTitle"></h3><pre id="conductorDiff"></pre><button id="mergeTask">Approve local merge</button></div>
+</dialog><dialog id="quick" aria-label="Quick Open">
 <div class="qtop"><input type="search" id="quickQuery" autocomplete="off" placeholder="Find files, folders or apps" aria-label="Find files, folders or apps"><button class="done" aria-label="Close Quick Open">Esc</button></div>
 <div id="quickTabs"><button data-tab="all">All</button><button data-tab="files">Files</button><button data-tab="apps">Apps</button></div>
 <div id="quickPath"></div><div id="quickRows"></div>

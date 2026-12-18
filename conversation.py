@@ -1,4 +1,4 @@
-﻿"""Full-duplex LiveKit Inference audio over private parent process pipes."""
+"""Full-duplex LiveKit Inference audio over private parent process pipes."""
 import asyncio
 import base64
 import json
@@ -13,7 +13,7 @@ TRANSCRIPTION = {
     "punctuate": True,
     "endpointing": 250,
     "vad_events": True,
-    "keyterm": ["Slid Code", "GitDepot", "GitHub", "MMSW", "PowerShell"],
+    "keyterm": ["Slid Code", "Conductor", "GitHub", "MMSW", "PowerShell"],
 }
 STT_CONNECTION = APIConnectOptions(max_retry=1, retry_interval=0.25, timeout=12)
 

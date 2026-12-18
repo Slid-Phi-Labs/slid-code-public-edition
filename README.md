@@ -4,7 +4,7 @@ Clean distribution source. On first launch Slid Code creates an empty workspace 
 
 ## Run from source
 
-Use 64-bit Windows, Edge and Node.js 22 or newer. Install Python 3.11 or newer for the local GitDepot Hub. Run these commands in the repository root.
+Use 64-bit Windows, Edge and Node.js 22 or newer. Install Git with a local commit identity for Conductor. Run these commands in the repository root.
 
 ```powershell
 npm ci --ignore-scripts
@@ -16,7 +16,9 @@ Voice setup is optional. The Node tests use temporary workspaces. Browser and li
 
 ## Connect your own accounts
 
-GitDepot uses a separate local artifact store per workspace. Install Python 3.11 or newer for local mode. For a team hub, choose GitDepot and enter its HTTPS origin and your member key. Publish and restore support up to 32 MiB and verify downloaded contents. The hub source, license and attribution are in vendor/gitdepot.
+Open a Git repository root and choose **Workspace → Conductor**. Create a task, then choose **Build** to send its intent to Slid Code in a separate Git worktree. **Open** lets you work manually or use Build while away. Review the diff and confirm a local fast-forward merge into the original branch. The original checkout must be clean and unchanged. Rejecting retains the branch and files. Nothing is pushed automatically.
+
+Conductor uses the local TaskService and review engine in vendor/conductor. No Worker deployment or cloud account is required. Worktrees live under Slid-Code-Projects/Conductor by default. The review supports up to 60 changed text files and excludes hidden and sensitive paths. Use the original Git tools for binary or large changes. Existing GitDepot data is left untouched.
 
 Use the model menu to connect a provider, a compatible endpoint or an installed Ollama model. Codex requires its own CLI installation and sign-in. For GitHub install Git and GitHub CLI, then use gh auth login. AWS uses the local AWS_PROFILE or default profile. GitLab and Tavily use GITLAB_TOKEN and TAVILY_API_KEY from your environment. Restart after changing environment variables. The Connections panel supports public MCP presets and custom Streamable HTTP servers. No account or provider credits are supplied.
 
