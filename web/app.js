@@ -1,5 +1,6 @@
 import {silence,unlock,playReply} from './audio.js'
 import {conversation} from './call.js'
+let away=false
 let call=null,queued='',generation=0,connected=false
 const liveText=()=>connected?'Listening · speak to interrupt':'Connecting to LiveKit…'
 const $=s=>document.querySelector(s)
@@ -93,13 +94,18 @@ function updatePartners(){
  picker.value=[...picker.options].some(o=>o.value===previous)?previous:''
 }
 $('#partner').onchange=()=>{
- if($('#partner').value&&!confirm('Share this conversation and tool results with both selected models? Each will respond in turn and may use account credits.'))$('#partner').value=''
+ if($('#partner').value&&!confirm('Share this conversation and tool results with both selected models? Only Build while away calls the second model. That task may use both accounts’ credits.'))$('#partner').value=''
  $('#auto').value='off';$('#auto').onchange();sync()
 }
 function sync(){
  renderFloor()
  $('#finishSpeech').hidden=!call||$('#timing').value!=='-1'
- $('#secondVoice').hidden=!$('#partner').value
+ $('#secondVoice').hidden=true
+ const build=$('#awayBuild')
+ build.hidden=!away&&!$('#partner').value
+ build.disabled=!ready||converting||(!away&&(busy||!!pending))||(away&&!session)
+ build.textContent=away?(pending?'Review away task':"I'm back"):'Build while away'
+ $('#speed').disabled=busy||!!pending||!!call
  $('#partner').disabled=busy||!!pending||!!call
  input.disabled=$('#send').disabled=!ready||busy||!!pending||listening||converting
  $('#mic').disabled=$('#wave').disabled=!call&&(!ready||busy||!!pending||!voiceAvailable||converting)
@@ -170,7 +176,8 @@ async function restore(id){
  clearTimeout(followTimer)
  if(!id)return
  const r=await api('sessions',{action:'get',session:id})
- session=activeId=id;pending=r.pending;
+ session=activeId=id;pending=r.pending
+ away=!!(r.selection?.away&&(r.running||r.pending))
  if(r.selection&&[...$('#speed').options].some(o=>o.value===r.selection.primary&&!o.disabled)){
   currentModel=r.selection.primary;$('#speed').value=currentModel;updatePartners()
   $('#partner').value=r.selection.partner||''
@@ -215,12 +222,27 @@ $('#auto').onchange=()=>{
  $('#policy').textContent=({off:'Manual review',reads:'Remote reads allowed',edits:'File creation and edits allowed',all:'Commands, deletes and publishing allowed'})[select.value]
  $('.note').classList.toggle('enabled',select.value!=='off')
 }
+$('#awayBuild').onclick=async()=>{
+ if(away){
+  if(pending){$('.actions button')?.focus();return}
+  $('#pauseJob').click();return
+ }
+ if(busy||pending||!ready||!$('#partner').value)return
+ const draft=input.value.trim()
+ const task=(draft||prompt('What should both models build and verify while you are away?'))?.trim()
+ if(!task||task.length>12000)return
+ if(!confirm('Start this task with both models and share this session with them? Your current approval settings still apply.'+(call?' The live call will end.':'')))return
+ call?.close();silence()
+ away=true;$('#welcome').hidden=true;say('You',task,'user')
+ if(draft)input.value=''
+ submit({message:task})
+}
 async function submit(data,actions){
  if(busy||!ready)return
- const current=call,stamp=generation,displayed=[]
+ const building=away,current=call,stamp=generation,displayed=[]
  busy=true;sync();if(actions)actions.hidden=true
  silence();call?.interrupt();clearSpeaker()
- status.textContent=$('#partner').value?'MMSW · Taking turns…':'Working…'
+ status.textContent=building?'Building together · A1 implementing…':'Working…'
  try{
   if(!session){
    const made=await api('sessions',{action:'create'})
@@ -228,10 +250,10 @@ async function submit(data,actions){
   }
   let shown=0
   const spoken=a=>({caption:a.caption,speaker:a.speaker,voice:$(a.seat===1?'#secondVoice':'#voice').value,text:a.text})
-  const r=await api('turn',{session,remoteRepo,...data,stream:true,partner:$('#partner').value,mode:$('#auto').value,fast:currentModel==='fast',modelId:['fast','standard'].includes(currentModel)?undefined:currentModel},answer=>{
-   shown++;answer.caption=showReply(answer,current?call===current&&generation===stamp:voice);displayed.push(spoken(answer))
+  const r=await api('turn',{session,remoteRepo,...data,stream:true,away:building,helper:$('#partner').value,partner:building?$('#partner').value:'',mode:$('#auto').value,fast:currentModel==='fast',modelId:['fast','standard'].includes(currentModel)?undefined:currentModel},answer=>{
+   shown++;answer.caption=showReply(answer,!building&&(current?call===current&&generation===stamp:voice));displayed.push(spoken(answer))
    if(current&&call===current&&generation===stamp)current.speak([spoken(answer)])
-   status.textContent='Second model is thinking…'
+   status.textContent=answer.seat===0?'A2 checking the build…':'A1 verifying changes…'
   })
   pending=r.pending
   if(actions)actions.textContent=''
@@ -240,7 +262,7 @@ async function submit(data,actions){
    if(e.output)element(d,'pre',e.output)
   }
   const answers=r.answers?.length?r.answers.slice(shown):[{speaker:modelLabel('#speed'),text:r.text}]
-  for(const a of answers)a.caption=showReply(a,!pending&&(current?call===current&&generation===stamp:voice))
+  for(const a of answers)a.caption=showReply(a,!building&&!pending&&(current?call===current&&generation===stamp:voice))
   const speech=answers.map(spoken)
   if(r.retryRepo){
    const retry=element($('#thread'),'button','List '+r.retryRepo+' again')
@@ -250,7 +272,7 @@ async function submit(data,actions){
    const pick=element($('#thread'),'button','Choose GitHub repository')
    pick.onclick=()=>{openConnections();$('#fetchRepos').click()}
   }
-  if(!current&&voice&&r.text)playReply(api,[...displayed,...speech],$('#voice').value,{speaking:lightSpeaker,level:levelSpeaker,idle:clearSpeaker}).catch(e=>{status.textContent=e.message})
+  if(!building&&!current&&voice&&r.text)playReply(api,[...displayed,...speech],$('#voice').value,{speaking:lightSpeaker,level:levelSpeaker,idle:clearSpeaker}).catch(e=>{status.textContent=e.message})
   status.textContent=''
   if(pending){review(pending);call?.pause(true)}
   else{call?.pause(false);if(r.events.some(e=>/edit|mkdir|delete|move|command|restore/.test(e.name)))refresh().catch(e=>{status.textContent=e.message})}
@@ -259,7 +281,7 @@ async function submit(data,actions){
    if(stamp===generation)call.speak(pending?[...speech.slice(0,-1),{...speech.at(-1),text:'Please review the '+pending.tool+' action on screen.'}]:speech)
   }
  }catch(e){if(!current)for(const item of displayed)item.caption?.finish();status.textContent=e.message;if(actions)actions.hidden=false;if(pending&&!$('.actions button:enabled'))review(pending)}
- finally{busy=false;sync();listSessions().catch(()=>{});if(!pending&&!call)input.focus();if(call&&queued&&!pending){const text=queued;queued='';sendVoice(text)}}
+ finally{busy=false;if(!pending)away=false;sync();listSessions().catch(()=>{});if(!pending&&!call)input.focus();if(call&&queued&&!pending){const text=queued;queued='';sendVoice(text)}}
 }
 $('form').onsubmit=e=>{
  e.preventDefault();const message=input.value.trim()
@@ -267,7 +289,7 @@ $('form').onsubmit=e=>{
  $('#welcome').hidden=true;say('You',message,'user');input.value='';submit({message})
 }
 input.onkeydown=e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();$('form').requestSubmit()}}
-$('#reset').onclick=()=>{$('#partner').value='';clearTimeout(followTimer);activeId=session=undefined;$('#sessions').value='';pending=null;$('#thread').replaceChildren();$('#welcome').hidden=false;status.textContent='';silence();sync();fill('')}
+$('#reset').onclick=()=>{away=false;$('#partner').value='';clearTimeout(followTimer);activeId=session=undefined;$('#sessions').value='';pending=null;$('#thread').replaceChildren();$('#welcome').hidden=false;status.textContent='';silence();sync();fill('')}
 $('#menu').onclick=()=>$('#menu').setAttribute('aria-expanded',String(document.body.classList.toggle('open')))
 $('#setup').onclick=()=>$('#guide').showModal()
 $('#close').onclick=()=>$('#guide').close()
@@ -580,8 +602,9 @@ $('#pairAndroid').onclick=()=>{$('#android').showModal();pairing('state')}
 $('#startPair').onclick=()=>pairing('start')
 $('#stopPair').onclick=()=>pairing('stop')
 $('#android').onclose=()=>clearTimeout(pairTimer)
-let currentFolder='',webOrigin=''
+let currentFolder='',webOrigin='',visibleFiles=[]
 function renderFiles(files){
+ visibleFiles=files
  $('#files').replaceChildren()
  if(currentFolder)element($('#files'),'button','↑ Parent folder','dir').onclick=()=>showFolder(currentFolder.split('/').slice(0,-1).join('/'))
  for(const f of files){
@@ -680,7 +703,7 @@ const reduced=matchMedia('(prefers-reduced-motion: reduce)')
 function renderFloor(){
  $('#floor').hidden=!call&&!voice&&!$('#partner').value
  $('#speakerA').textContent=modelLabel('#speed')
- $('#speakerB').textContent=modelLabel('#partner')
+ $('#speakerB').textContent=modelLabel('#partner')+(away?' · Building':' · Standby')
  $('#speakerB').hidden=!$('#partner').value
  const moving=!reduced.matches&&localStorage.getItem('slidGlow')!=='off'
  $('#motion').textContent=moving?'Reactive':'Still'
@@ -715,6 +738,15 @@ let hovering,hoverTimer,docURL,docVersion=0
 const fileSummary=m=>[m.type,m.size==null?'':m.size.toLocaleString()+' bytes',new Date(m.modified).toLocaleString()].filter(Boolean).join(' · ')
 function hideInfo(){hovering=null;clearTimeout(hoverTimer);$('#fileHint').hidden=true}
 function fileEvents(b,file,dir){
+ if(!dir){
+  b.draggable=true
+  b.ondragstart=e=>{
+   hideInfo();e.dataTransfer.effectAllowed='copy'
+   e.dataTransfer.setData('application/x-slid-path',file)
+   if(!input.disabled)input.closest('form').classList.add('dropReady')
+  }
+  b.ondragend=()=>input.closest('form').classList.remove('dropReady')
+ }
  const hint=$('#fileHint')
  function show(){
   hideInfo();hovering=b
@@ -735,6 +767,84 @@ function fileEvents(b,file,dir){
  b.onclick=()=>{hideInfo();if(dir)showFolder(file.slice(0,-1));else showDoc(file)}
 }
 $('#files').addEventListener('scroll',hideInfo)
+const composer=input.closest('form')
+composer.addEventListener('dragover',e=>{
+ if(e.dataTransfer.types.includes('application/x-slid-path')&&!input.disabled){e.preventDefault();e.dataTransfer.dropEffect='copy'}
+})
+composer.addEventListener('drop',e=>{
+ composer.classList.remove('dropReady')
+ const path=e.dataTransfer.getData('application/x-slid-path')
+ if(!path||input.disabled||!visibleFiles.includes(path)||path.endsWith('/'))return
+ e.preventDefault();fill(input.value+(input.value?' ':'')+JSON.stringify(path)+' ')
+})
+const quick=$('#quick'),query=$('#quickQuery'),rows=$('#quickRows')
+let tab='all'
+function openQuick(){
+ if(!ready||document.querySelector('dialog[open]'))return
+ hideInfo();tab='all';query.value='';quick.showModal();drawQuick();query.focus()
+}
+$('#quickOpen').onclick=openQuick
+document.addEventListener('keydown',e=>{
+ if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='k'){e.preventDefault();openQuick()}
+})
+function drawQuick(){
+ rows.replaceChildren()
+ const q=query.value.trim().toLowerCase()
+ const match=name=>name.toLowerCase().includes(q)
+ $('#quickPath').textContent=tab==='apps'?'Applications':$('#folder').textContent+' / '+currentFolder
+ for(const b of quick.querySelectorAll('[data-tab]'))b.setAttribute('aria-pressed',String(b.dataset.tab===tab))
+ function row(label,type,action,file){
+  const wrap=element(rows,'div','','qrow')
+  const b=element(wrap,'button','','qopen')
+  element(b,'span',label);element(b,'small',type);b.onclick=action
+  if(file){
+   const add=element(wrap,'button','+','qadd')
+   add.setAttribute('aria-label','Add '+file+' to message')
+   add.disabled=input.disabled
+   add.onclick=()=>{quick.close();fill(input.value+(input.value?' ':'')+JSON.stringify(file)+' ')}
+  }
+ }
+ async function folder(path){
+  await showFolder(path);query.value='';tab='files';drawQuick();query.focus()
+ }
+ if(tab!=='files'){
+  for(const id of ['places','drive','browse','mailOpen','depotOpen','vault','appSource','manage']){
+   const b=$('#'+id)
+   if(!b.hidden&&!b.disabled&&match(b.textContent))row(b.textContent,'Open',()=>{quick.close();b.click()})
+  }
+  if(lastInfo.desktop)for(const name of lastInfo.launchers||[])if(match(name)){
+   row(name,'Launch',async e=>{
+    const button=e.currentTarget
+    if(button.disabled)return
+    button.disabled=true
+    try{await api('launch',{name});quick.close();status.textContent='Started '+name}
+    catch(err){$('#quickPath').textContent=err.message}finally{button.disabled=false}
+   })
+  }
+ }
+ if(tab!=='apps'){
+  if(currentFolder)row('Parent folder','Up',()=>folder(currentFolder.split('/').slice(0,-1).join('/')))
+  for(const f of visibleFiles){
+   const name=f.slice(currentFolder?currentFolder.length+1:0)
+   if(!match(name))continue
+   if(f.endsWith('/'))row(name,'Folder',()=>folder(f.slice(0,-1)))
+   else row(name,'Preview',()=>{quick.close();showDoc(f)},f)
+  }
+ }
+ if(!rows.children.length)element(rows,'p','No matches. Try another name or folder.')
+ rows.scrollTop=0
+}
+query.oninput=drawQuick
+for(const b of quick.querySelectorAll('[data-tab]'))b.onclick=()=>{tab=b.dataset.tab;drawQuick();query.focus()}
+quick.onkeydown=e=>{
+ const options=[...rows.querySelectorAll('.qopen')],index=options.indexOf(document.activeElement)
+ if(e.key==='Enter'&&e.target===query){e.preventDefault();options[0]?.click()}
+ if(['ArrowDown','ArrowUp'].includes(e.key)){
+  e.preventDefault()
+  const next=index+(e.key==='ArrowDown'?1:-1)
+  if(next<0)query.focus();else options[next]?.focus()
+ }
+}
 $('#document').onclose=()=>{docVersion++;if(docURL)URL.revokeObjectURL(docURL);docURL=null;$('#docBody').replaceChildren()}
 async function showDoc(file){
  const version=++docVersion,dlg=$('#document'),body=$('#docBody')

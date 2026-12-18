@@ -77,7 +77,8 @@ export function createAgent(ws,config,links,infer=model,store){
     if(s.pause)return reply('Paused. Send a message to continue.')
     const target=s.repo||links.githubRepo
     const identity=s.pair?.[s.seat]
-    const prompt=system()+(s.voice?' This is a live voice conversation. Use natural, concise spoken phrasing. Do not ask for missing details already in the conversation or repeat generic greetings. Respect pauses. Give enough detail to complete the task.':'')+(identity?'\nShared workspace. Your model is '+identity+'. Another participant is '+s.pair[1-s.seat]+'. Speak only for yourself. Bring your own perspective, curiosity, creativity and conviction. Agree or disagree on the merits. Explain disagreements with evidence. Do not invent feelings, identities or other participants’ words. Never repeat a completed action. The human sets the goal. Read the shared record before acting.':'')+(picks.length?'\nPossible tools ranked locally for this request: '+picks.join(', ')+'. These are hints only. Never invoke tools for unrelated requests.':'')+(s.remote?' REMOTE GitHub mode. Only use github tools for files. Read the exact path via github resource file before using github_edit. Never edit local files in this mode.':'')+'\nGitHub target: '+(target||'none selected')+'. Use the target for GitHub requests. Never invent a repository. When missing, request github with an empty repo to open the picker. For a remote review inspect the tree and relevant files using github, never local sample files.'+'\nConversation JSON:\n'+context(s.history,s.voice&&s.history.at(-1)?.role!=='tool'?24000:90000)
+    const role=s.verifying?'Review the partner’s work and the available test evidence. Resolve outstanding issues within scope, then report the verified result and remaining limitations.':s.seat===1?'Independently inspect the implementation and test it. Fix concrete gaps within the requested scope. Leave a concise handoff with evidence for the primary model.':'Implement the requested task. Leave a concise handoff with changes and tests for the second model.'
+    const prompt=system()+(s.away?' The user explicitly delegated this build while away. '+role:'')+(s.voice?' This is a live voice conversation. Use natural, concise spoken phrasing. Do not ask for missing details already in the conversation or repeat generic greetings. Respect pauses. Give enough detail to complete the task.':'')+(identity?'\nShared workspace. Your model is '+identity+'. Another participant is '+s.pair[1-s.seat]+'. Speak only for yourself. Bring your own perspective, curiosity, creativity and conviction. Agree or disagree on the merits. Explain disagreements with evidence. Do not invent feelings, identities or other participants’ words. Never repeat a completed action. The human sets the goal. Read the shared record before acting.':'')+(picks.length?'\nPossible tools ranked locally for this request: '+picks.join(', ')+'. These are hints only. Never invoke tools for unrelated requests.':'')+(s.remote?' REMOTE GitHub mode. Only use github tools for files. Read the exact path via github resource file before using github_edit. Never edit local files in this mode.':'')+'\nGitHub target: '+(target||'none selected')+'. Use the target for GitHub requests. Never invent a repository. When missing, request github with an empty repo to open the picker. For a remote review inspect the tree and relevant files using github, never local sample files.'+'\nConversation JSON:\n'+context(s.history,s.voice&&s.history.at(-1)?.role!=='tool'?24000:90000)
     let a
     try{a=githubAction&&!decision&&i===0?{text:'Review this GitHub operation.',tool:'github_api',args:githubAction}:reviewRepo&&!decision&&i===0?{text:'Review the request to list files in '+reviewRepo+'.',tool:'github',args:{repo:reviewRepo,resource:'tree'}}:selected?await selected(prompt):await (fast?fastModel:infer)(s.voice?{...config,voiceTurn:true}:config,prompt)}catch(e){return reply('Model unavailable. '+(e instanceof SyntaxError?'Expected a JSON response.':e.message))}
     if(s.pause)return reply('Paused. Send a message to continue.')
@@ -165,7 +166,7 @@ export function createAgent(ws,config,links,infer=model,store){
   const normalize=x=>x.toLowerCase().split('/').at(-1).replace(/:latest$|[-_]20\d{2}-?\d{2}-?\d{2}$/,'').replace(/[^a-z0-9]/g,'')
   if(pair&&normalize(names[0])===normalize(names[1]))throw Error('MMSW requires two different models.')
   if(request.decision&&request.decision!=='reject'&&JSON.stringify(names)!==JSON.stringify(s.pair||null))throw Error('Restore the original models or decline this review.')
-  if(!request.decision){s.voice=!!request.voice;s.seat=0;s.pair=names;s.selection={primary:request.modelId||(request.fast?'fast':'standard'),partner:request.partner||''}}
+  if(!request.decision){s.voice=!!request.voice;s.away=!!pair&&request.away===true;s.verifying=false;s.seat=0;s.pair=names;s.selection={primary:request.modelId||(request.fast?'fast':'standard'),partner:request.partner||request.helper||'',away:s.away}}
   const answers=[]
   s.running=true;s.pause=false;s.notice=''
   let next={...request,session,continuing:false},events=[]
@@ -182,8 +183,9 @@ export function createAgent(ws,config,links,infer=model,store){
     if(r.more)r.text='Paused at a checkpoint. Send Continue to resume.'
     if(!r.pending&&s.history.at(-1)?.text!==r.text)s.history.push({role:'assistant',text:r.text,tool:''})
     if(seat)answers.push({speaker:seat.name,text:r.text,seat:s.seat})
-    if(pair&&s.seat===0&&r.finished&&!s.pause&&n<63){
-     s.seat=1;next={session,continuing:true};save(session,s);onAnswer?.(answers[0]);continue
+    if(pair&&!s.verifying&&r.finished&&!s.pause&&n<63&&(s.seat===0||s.away)){
+     s.verifying=s.seat===1;s.seat=1-s.seat
+     next={session,continuing:true};save(session,s);onAnswer?.(answers.at(-1));continue
     }
     return {...r,events,answers}
    }

@@ -114,3 +114,34 @@ test('command runner distinguishes timeout from exit status',async()=>{
  await assert.rejects(run(process.execPath,['-e','process.exit(7)'],process.cwd()),/exited 7/)
  await assert.rejects(run(process.execPath,['-e','setTimeout(()=>{},10000)'],process.cwd(),'',150),/exceeded/)
 })
+
+test('away build shares a real file and returns to the primary for verification',async t=>{
+ const dir=temp(t),ws=workspace(dir),agent=createAgent(ws,{},{tools:{}})
+ const file='feature.txt',target=path.join(dir,file),steps=[]
+ const edit=content=>({text:'Update',tool:'edit',args:JSON.stringify({file,content})})
+ let a=0,b=0
+ const pair=[{name:'A1',infer:async prompt=>{
+  if(++a===1)return edit('base')
+  if(a===2)return final('Implemented base')
+  assert.match(prompt,/Checked base/);assert.equal(fs.readFileSync(target,'utf8'),'base + tests')
+  return final('Verified')
+ }},{name:'A2',infer:async prompt=>{
+  assert.match(prompt,/Implemented base/)
+  if(++b===1)return {text:'Inspect',tool:'read',args:JSON.stringify({file})}
+  if(b===2)return edit('base + tests')
+  return final('Checked base')
+ }}]
+ const result=await agent.turn({message:'Build and check feature',away:true,mode:'edits'},null,pair,x=>steps.push(x.speaker))
+ assert.deepEqual(steps,['A1','A2'])
+ assert.deepEqual(result.answers.map(x=>x.speaker),['A1','A2','A1'])
+ assert.equal(result.text,'Verified')
+})
+test('returning during an away build stops handoff before A2 runs',async()=>{
+ const agent=createAgent({}, {}, {tools:{}})
+ const {session}=agent.manage({action:'create'})
+ let called=false
+ const pair=[{name:'A1',infer:async()=>{agent.manage({session,action:'pause'});return final('done')}},{name:'A2',infer:async()=>{called=true;return final('unexpected')}}]
+ await agent.turn({message:'Build',session,away:true},null,pair)
+ assert.equal(called,false)
+ assert.equal(agent.active(),false)
+})

@@ -51,6 +51,9 @@ const key=process.env.SLID_SESSION_KEY||randomBytes(32).toString('hex')
 const port=Number(process.env.SLID_PORT||(process.env.SLID_DESKTOP==='1'?47849:47831))
 let phone,openWindow,lastSeen=Date.now()
 let host='127.0.0.1:'+port,origin='http://'+host
+// Launch only fixed desktop applications, never shell text from a client.
+const windows=process.env.SystemRoot||'C:\\Windows'
+const launchers=new Map([['File Explorer',path.join(windows,'explorer.exe')],['Notepad',path.join(windows,'System32','notepad.exe')],['Calculator',path.join(windows,'System32','calc.exe')],['VS Code',path.join(process.env.LOCALAPPDATA||windows,'Programs','Microsoft VS Code','Code.exe')]].filter(([,exe])=>desktop&&process.platform==='win32'&&fs.existsSync(exe)))
 const assets={'/capture.js':['capture.js','text/javascript'],'/call.js':['call.js','text/javascript'],'/audio.js':['audio.js','text/javascript'],'/':['index.html','text/html'],'/app.js':['app.js','text/javascript'],'/style.css':['style.css','text/css']}
 for(const file of ['sp.png','wings.png','favicon.ico','sans.woff2','semibold.woff2','mono.woff2'])assets['/'+file]=[file,file.endsWith('.woff2')?'font/woff2':file.endsWith('.ico')?'image/x-icon':'image/png']
 for(const id of Object.values(voices))if(fs.existsSync(path.join(here,'web/previews',id+'.wav')))assets['/previews/'+id+'.wav']=['previews/'+id+'.wav','audio/wav']
@@ -79,11 +82,21 @@ const server=http.createServer(async(req,res)=>{
   const ctx=projects.get(req.headers['x-workspace']||'default')
   if(!ctx)return send({error:'Workspace expired. Reopen Slid Code.'},409)
   const {ws,links}=ctx,agent=mobile?ctx.phoneAgent:ctx.agent
-  if(req.method==='GET'&&req.url==='/api/status')return send({version:'slid-1.0',library:ctx.library.index(),profiles:[...profiles].map(([id,m])=>({id,label:m.modelName+' / '+m.provider})),tavily:!!process.env.TAVILY_API_KEY,desktop:desktop&&!mobile,mobile,drives:desktop?Object.keys(drives()):[],githubRepo:links.githubRepo,voices,ec2,voiceReady,workspace:path.basename(ws.root),files:ws.list(),model:config.model?.name||config.model?.provider||'Codex',tools:Object.keys(agent.catalog),mcp:links.status})
-  if(req.method!=='POST'||!['/api/depot','/api/sessions','/api/mail','/api/preview','/api/turn','/api/notes','/api/library','/api/search','/api/phone','/api/folder','/api/directory','/api/browser','/api/vault','/api/model','/api/local-models','/api/voice','/api/check','/api/login-aws','/api/checkout','/api/attach'].includes(req.url)||req.headers['content-type']!=='application/json')return send({error:'Unknown request'},404)
+  if(req.method==='GET'&&req.url==='/api/status')return send({version:'slid-1.0',launchers:mobile?[]:[...launchers.keys()],library:ctx.library.index(),profiles:[...profiles].map(([id,m])=>({id,label:m.modelName+' / '+m.provider})),tavily:!!process.env.TAVILY_API_KEY,desktop:desktop&&!mobile,mobile,drives:desktop?Object.keys(drives()):[],githubRepo:links.githubRepo,voices,ec2,voiceReady,workspace:path.basename(ws.root),files:ws.list(),model:config.model?.name||config.model?.provider||'Codex',tools:Object.keys(agent.catalog),mcp:links.status})
+  if(req.method!=='POST'||!['/api/launch','/api/depot','/api/sessions','/api/mail','/api/preview','/api/turn','/api/notes','/api/library','/api/search','/api/phone','/api/folder','/api/directory','/api/browser','/api/vault','/api/model','/api/local-models','/api/voice','/api/check','/api/login-aws','/api/checkout','/api/attach'].includes(req.url)||req.headers['content-type']!=='application/json')return send({error:'Unknown request'},404)
   let body=''
   req.setEncoding('utf8')
   for await(const chunk of req){body+=chunk;if(body.length>(req.url==='/api/voice'?2700000:60000))return send({error:'Request too large'},413)}
+  if(req.url==='/api/launch'){
+   const {name}=JSON.parse(body),exe=launchers.get(name)
+   if(mobile||!desktop||!exe)return send({error:'Application unavailable on this device.'},403)
+   await new Promise((resolve,reject)=>{
+    const proc=spawn(exe,[],{cwd:path.dirname(exe),detached:true,stdio:'ignore',windowsHide:false})
+    proc.once('error',()=>reject(Error('Could not open '+name)))
+    proc.once('spawn',()=>{proc.unref();resolve()})
+   })
+   return send({started:true})
+  }
   if(req.url==='/api/sessions')return send(agent.manage(JSON.parse(body)))
   if(req.url==='/api/preview')return send(await ws.preview(JSON.parse(body)))
   if(req.url==='/api/depot'){
@@ -180,7 +193,7 @@ const server=http.createServer(async(req,res)=>{
    if(!infer)throw Error('Reconnect the selected model before starting MMSW.')
    return {name:infer.modelName,infer}
   }
-  const pair=request.partner?[seat(request.modelId||(request.fast?'fast':'standard')),seat(request.partner)]:null
+  const pair=request.away===true&&!request.voice&&request.partner?[seat(request.modelId||(request.fast?'fast':'standard')),seat(request.partner)]:null
   if(request.stream&&pair){
    res.writeHead(200,{'Content-Type':'application/x-ndjson'})
    const emit=event=>{if(!res.destroyed&&!res.writableEnded)res.write(JSON.stringify(event)+'\n')}

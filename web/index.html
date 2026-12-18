@@ -10,8 +10,9 @@
 <button id="reset"><span>＋</span> New conversation</button>
 <div class="sessionbar"><select id="sessions" aria-label="Saved conversations"><option value="">New conversation</option></select><button id="forget" title="Delete this conversation">Delete</button></div>
 <button id="pauseJob" hidden>Pause after current action</button>
+<button id="quickOpen" aria-haspopup="dialog"><span>Quick Open</span><kbd>Ctrl K</kbd></button>
 <nav id="access"><button id="mailOpen">Mail</button><button id="places">Open folder</button><button id="drive">Google Drive</button><button id="browse">Browser</button><button id="vault">Vault</button><button id="appSource" data-source="app">App source</button></nav>
-<section><h2>Workspace <button id="depotOpen">GitDepot</button></h2><strong id="folder">Connecting…</strong><div id="files"></div></section>
+<section><h2>Workspace <button id="depotOpen">GitDepot</button></h2><strong id="folder">Connecting…</strong><div id="files" title="Click to preview or drag a file into your message"></div></section>
 <section><h2>Connections</h2><div id="tools"></div></section>
 <div class="bottom"><button id="pairAndroid">Pair Android <span>↗</span></button><button id="setup">Connection guide <span>↗</span></button></div>
 </aside>
@@ -27,7 +28,7 @@
 </div>
 <div id="thread" role="log" aria-label="Conversation" aria-live="polite"></div>
 </div>
-<footer><div class="voicebar"><label for="voice">Voice</label><select id="voice" aria-label="Voice"></select><select id="secondVoice" aria-label="Second model voice" hidden></select><select id="noise" aria-label="Microphone noise filter" title="Microphone noise filter"><option value="auto">Noise - Auto</option><option value="strong">Noise - Strong</option><option value="browser">Browser only</option></select><select id="timing" aria-label="Pause before sending speech" title="Pause before sending speech"><option value="300">Quick</option><option value="700" selected>Natural</option><option value="2200">Patient</option><option value="-1">Manual</option></select><button id="finishSpeech" hidden>Send speech</button><button type="button" id="preview">▷ Preview</button><button id="manage">Connections</button></div><button id="exitRemote" hidden></button><div id="status" role="status"></div>
+<footer><div class="voicebar"><label for="voice">Voice</label><select id="voice" aria-label="Voice"></select><select id="secondVoice" aria-label="Second model voice" hidden></select><select id="noise" aria-label="Microphone noise filter" title="Microphone noise filter"><option value="auto">Noise - Auto</option><option value="strong">Noise - Strong</option><option value="browser">Browser only</option></select><select id="timing" aria-label="Pause before sending speech" title="Pause before sending speech"><option value="300">Quick</option><option value="700" selected>Natural</option><option value="2200">Patient</option><option value="-1">Manual</option></select><button id="finishSpeech" hidden>Send speech</button><button type="button" id="preview">▷ Preview</button><button id="awayBuild" hidden>Build while away</button><button id="manage">Connections</button></div><button id="exitRemote" hidden></button><div id="status" role="status"></div>
 <form><textarea aria-label="Message" placeholder="Ask Slid Code…" rows="2" maxlength="12000"></textarea>
 <div class="controls"><button type="button" id="mic" title="Start a voice conversation"><svg viewBox="0 0 24 24" width="17" aria-hidden="true"><rect x="9" y="2" width="6" height="13" rx="3"/><path d="M5 10v2a7 7 0 0 0 14 0v-2M12 19v3M8 22h8"/></svg><span>Start voice</span></button><span class="hint">Enter to send</span><button id="send" type="submit" aria-label="Send message">↑</button></div></form>
 <div class="note"><label for="auto">Auto-approve</label> <select id="auto"><option value="off">Off · Ask each time</option><option value="reads">GitHub &amp; GitLab reads</option><option value="edits">Reads + file edits</option><option value="all">All actions</option></select> <span id="policy">Manual review</span></div></footer>
@@ -92,7 +93,7 @@
 <button id="connectModel">Test and use</button><p id="modelFeedback" role="status"></p></dialog>
 <dialog id="guide"><button id="close" aria-label="Close">×</button><h2>Connection guide</h2>
 <p id="details"></p>
-<h3>Conversations and MMSW</h3><p>New conversation keeps your old chats in this workspace. Delete removes the selected conversation. Closing the window leaves authorized work running while this host stays awake. Use Pause to stop after the active step. A restart preserves history and cancels old approvals.</p><p>Select a second model under MMSW for sequential replies. Both providers see the shared context. Only your voice can interrupt playback. Select Solo to work with one model.</p><h3>Choose a project</h3><p>Drop a trusted project folder onto start.cmd, or run <code>node server.mjs "path/to/project"</code>. Stop the previous session first.</p>
+<h3>Conversations and MMSW</h3><p>New conversation keeps your old chats in this workspace. Delete removes the selected conversation. Closing the window leaves authorized work running while this host stays awake. Use Pause to stop after the active step. A restart preserves history and cancels old approvals.</p><p>Select a second model under MMSW. Only the primary model responds in chat and calls. Use Build while away to give both models a task and share the conversation and tool results. The second model checks the first model’s work, then the first model verifies the result. Use I’m back to pause at the next checkpoint.</p><h3>Choose a project</h3><p>Drop a trusted project folder onto start.cmd, or run <code>node server.mjs "path/to/project"</code>. Stop the previous session first.</p>
 <h3>Voice and privacy</h3><p>Start voice opens a live microphone stream to LiveKit Inference. Deepgram transcribes speech and Cartesia speaks replies. Pauses automatically send your words to the coding agent. Interrupt by talking. Say “end call” or use End call to disconnect. Audio uses account credits. The mic pauses for approvals.</p>
 <h3>Models and extensions</h3><p>Codex uses your local sign-in. Fast uses GPT-4.1 mini via LiveKit Inference for prompts and tool results. Select Codex for the configured coding model. GitHub supports issues, comments and draft pull requests. Run commands, edit files, create branches, commit and push after review. Approved commands run with your OS permissions. For GitLab, MCP servers, test commands or HTTP APIs, see README.md. Restart after configuration.</p>
 <p>Only use trusted projects and extensions. Prompts, file contents and tool results can reach the selected model.</p></dialog>
@@ -116,4 +117,10 @@
 <button id="depotConnect">Connect team</button> <button id="depotLocal">Use local hub</button></details>
 <h3>Publish a file</h3><label>Workspace path<input id="depotFile" placeholder="results/report.json"></label>
 <label>Artifact name<input id="depotName" placeholder="report-v1"></label>
-<button id="depotPublish">Review upload</button> <button id="depotRefresh">Refresh inventory</button><div id="depotItems"></div></dialog></body></html>
+<button id="depotPublish">Review upload</button> <button id="depotRefresh">Refresh inventory</button><div id="depotItems"></div></dialog><dialog id="quick" aria-label="Quick Open">
+<div class="qtop"><input type="search" id="quickQuery" autocomplete="off" placeholder="Find files, folders or apps" aria-label="Find files, folders or apps"><button class="done" aria-label="Close Quick Open">Esc</button></div>
+<div id="quickTabs"><button data-tab="all">All</button><button data-tab="files">Files</button><button data-tab="apps">Apps</button></div>
+<div id="quickPath"></div><div id="quickRows"></div>
+<small>↑ ↓ Navigate · Enter Open · + Add path to message</small>
+</dialog>
+</body></html>
