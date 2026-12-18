@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Slid Code · Slid Phi Labs</title>
+<meta name="description" content="Slid Code is a voice-first coding workspace that starts empty. Bring your own agents, tools, files and accounts.">
+<link rel="icon" href="favicon.ico">
+<style>
+@font-face{font-family:Plex;src:url('sans.woff2')}
+@font-face{font-family:Plex;src:url('semibold.woff2');font-weight:600 900}
+@font-face{font-family:LabMono;src:url('mono.woff2')}
+:root{--bg:#050b16;--panel:#0b1422;--line:#243044;--accent:#f5c85a;--muted:#9aaabc;--cyan:#64deda;--ink:#f5f4ed}
+*{box-sizing:border-box}
+html{background:var(--bg)}
+body{margin:0;font-family:Plex,'Segoe UI',sans-serif;color:var(--ink);line-height:1.55;
+  background:radial-gradient(1200px 600px at 80% -10%,rgba(100,222,218,.12),transparent 60%),radial-gradient(900px 500px at -10% 30%,rgba(245,200,90,.07),transparent 60%),var(--bg)}
+a{color:var(--cyan);text-decoration:none}a:hover{text-decoration:underline}
+.wrap{max-width:1040px;margin:0 auto;padding:0 24px}
+header{display:flex;align-items:center;justify-content:space-between;padding:22px 0}
+.brand{display:flex;align-items:center;gap:12px;font-weight:600;letter-spacing:.02em}
+.brand img{width:34px;height:34px;border-radius:8px}
+nav a{margin-left:22px;color:var(--muted);font-size:15px}
+.hero{padding:72px 0 56px}
+.tag{font-family:LabMono,monospace;font-size:13px;color:var(--cyan);letter-spacing:.12em;text-transform:uppercase}
+h1{font-size:clamp(38px,6vw,64px);line-height:1.04;margin:14px 0 18px;font-weight:700;letter-spacing:-.02em}
+h1 em{font-style:normal;color:var(--accent)}
+.lede{font-size:20px;color:var(--muted);max-width:640px;margin:0 0 30px}
+.cta{display:flex;flex-wrap:wrap;gap:12px}
+.btn{display:inline-block;padding:12px 20px;border-radius:10px;font-weight:600;border:1px solid var(--line);color:var(--ink);background:var(--panel)}
+.btn.primary{background:var(--accent);color:#0a0f18;border-color:var(--accent)}
+.btn:hover{text-decoration:none;filter:brightness(1.08)}
+pre{font-family:LabMono,monospace;font-size:14px;background:#060d18;border:1px solid var(--line);border-radius:12px;padding:18px 20px;overflow:auto;color:#d9f6f3;margin:0}
+pre .c{color:#5f7187}
+section{padding:40px 0}
+h2{font-size:28px;margin:0 0 18px;letter-spacing:-.01em}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:16px}
+.card{background:linear-gradient(180deg,rgba(255,255,255,.02),transparent),var(--panel);border:1px solid var(--line);border-radius:14px;padding:20px}
+.card h3{margin:0 0 6px;font-size:17px}
+.card .k{font-family:LabMono,monospace;font-size:12px;color:var(--cyan);letter-spacing:.1em;text-transform:uppercase}
+.card p{margin:8px 0 0;color:var(--muted);font-size:15px}
+.box{display:flex;gap:28px;align-items:center;flex-wrap:wrap}
+.box .empty{flex:0 0 220px;height:220px;border:2px dashed var(--line);border-radius:18px;display:grid;place-items:center;color:var(--muted);font-family:LabMono,monospace;font-size:13px;text-align:center;padding:20px;background:rgba(11,20,34,.6)}
+.box .text{flex:1 1 360px;color:var(--muted);font-size:17px}
+footer{border-top:1px solid var(--line);margin-top:40px;padding:26px 0 40px;color:var(--muted);font-size:14px}
+footer .row{display:flex;justify-content:space-between;flex-wrap:wrap;gap:12px}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <div class="brand"><img src="sp-icon-192.png" alt="">Slid Code</div>
+  <nav><a href="https://github.com/Slid-Phi-Labs/slid-code-public-edition">GitHub</a><a href="https://github.com/Slid-Phi-Labs/slid-code-public-edition/releases">Releases</a><a href="https://slidphilabs.com">Slid Phi Labs</a></nav>
+</header>
+
+<div class="hero">
+  <div class="tag">Public edition · Apache-2.0</div>
+  <h1>An empty box.<br><em>You fill it.</em></h1>
+  <p class="lede">Slid Code is a voice-first coding workspace. It ships with nothing inside: your agents, your tools, your files and your accounts go in, and everything stays on your machine.</p>
+  <div class="cta">
+    <a class="btn primary" href="https://github.com/Slid-Phi-Labs/slid-code-public-edition/releases/latest">Download the latest release</a>
+    <a class="btn" href="https://github.com/Slid-Phi-Labs/slid-code-public-edition">View the source</a>
+  </div>
+</div>
+
+<section>
+  <h2>Get started</h2>
+<pre><span class="c"># Node 22 or newer</span>
+git clone https://github.com/Slid-Phi-Labs/slid-code-public-edition.git
+cd slid-code-public-edition
+npm install
+npm start
+
+<span class="c"># or install the package from GitHub Packages</span>
+npm install @slid-phi-labs/slid-code --registry=https://npm.pkg.github.com</pre>
+</section>
+
+<section>
+  <h2>Make it yours</h2>
+  <div class="grid">
+    <div class="card"><div class="k">Agents</div><h3>Your models</h3><p>Point it at the model providers and keys you already use. Nothing is bundled.</p></div>
+    <div class="card"><div class="k">Tools</div><h3>MCP and APIs</h3><p>Add any MCP server or API. The agent gets only the tools you plug in.</p></div>
+    <div class="card"><div class="k">Files</div><h3>Your workspace</h3><p>First launch opens an empty workspace. Open your own projects and folders.</p></div>
+    <div class="card"><div class="k">Tasks</div><h3>Conductor</h3><p>Run work in local task worktrees and merge only what you review.</p></div>
+    <div class="card"><div class="k">Accounts</div><h3>Your sign-ins</h3><p>Mail, GitHub and other accounts are yours, encrypted in your own user profile.</p></div>
+  </div>
+</section>
+
+<section>
+  <div class="box">
+    <div class="empty">no agents<br>no keys<br>no files<br>· until you add them ·</div>
+    <div class="text">There's no hosted backend and no account to create. Keys and data live under your own user profile (on Windows, <code>%LOCALAPPDATA%\SlidCodeClean</code>). Delete that folder and the box is empty again.</div>
+  </div>
+</section>
+
+<footer>
+  <div class="row">
+    <div>© 2026 Slid Phi Labs, Inc. Code licensed under Apache-2.0.</div>
+    <div>"Slid Phi Labs", "Slid Code" and the SP logo are trademarks of Slid Phi Labs, Inc.</div>
+  </div>
+</footer>
+</div>
+</body>
+</html>

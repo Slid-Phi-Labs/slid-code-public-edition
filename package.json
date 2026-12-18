@@ -1,1 +1,56 @@
-{"name":"slid-code-voice","type":"module","private":true,"version":"0.1.0","license":"Apache-2.0","scripts":{"start":"node desktop-launch.mjs","test":"node --test tests/*.test.mjs"},"engines":{"node":">=22"},"dependencies":{"@modelcontextprotocol/sdk":"^1.32.2","@vscode/ripgrep":"^1.18.0","diff":"^9.0.0","imapflow":"^2.15.0","livekit-server-sdk":"^2.20.2","mailparser":"^3.15.5","mammoth":"^1.13.1","nodemailer":"^10.6.7","playwright-core":"^1.66.0","word-extractor":"^1.0.4","ws":"^8.23.3","zod":"^4.6.7"}}
+{
+  "name": "@slid-phi-labs/slid-code",
+  "version": "0.1.0",
+  "description": "Slid Code: a voice-first coding workspace that starts empty. Bring your own agents, tools, files and accounts.",
+  "license": "Apache-2.0",
+  "author": "Slid Phi Labs, Inc.",
+  "homepage": "https://slid-phi-labs.github.io/slid-code-public-edition/",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Slid-Phi-Labs/slid-code-public-edition.git"
+  },
+  "bugs": {
+    "url": "https://github.com/Slid-Phi-Labs/slid-code-public-edition/issues"
+  },
+  "publishConfig": {
+    "registry": "https://npm.pkg.github.com"
+  },
+  "files": [
+    "*.mjs",
+    "*.py",
+    "*.json",
+    "!package-lock.json",
+    "*.cmd",
+    "web/",
+    "vendor/",
+    "native/",
+    "demo/",
+    "deploy/",
+    "requirements.txt",
+    "LICENSE",
+    "NOTICE",
+    "README.md"
+  ],
+  "type": "module",
+  "scripts": {
+    "start": "node desktop-launch.mjs",
+    "test": "node --test tests/*.test.mjs"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.32.2",
+    "@vscode/ripgrep": "^1.18.0",
+    "diff": "^9.0.0",
+    "imapflow": "^2.15.0",
+    "livekit-server-sdk": "^2.20.2",
+    "mailparser": "^3.15.5",
+    "mammoth": "^1.13.1",
+    "nodemailer": "^10.6.7",
+    "playwright-core": "^1.66.0",
+    "word-extractor": "^1.0.4",
+    "ws": "^8.23.3",
+    "zod": "^4.6.7"
+  }
+}
