@@ -41,7 +41,7 @@ async function api(route,body,onAnswer){
  const data=await r.json();if(!r.ok)throw Error(data.error);return data
 }
 function fill(s){input.value=s;input.focus();document.body.classList.remove('open');$('#menu').setAttribute('aria-expanded','false')}
-async function refresh(){
+async function refresh(initial=false){
  let info
  try{info=await api('status')}catch(e){
   if(workspaceId==='default'||!e.message.includes('Workspace expired'))throw e
@@ -71,8 +71,7 @@ async function refresh(){
  $('#places').hidden=$('#drive').hidden=!info.desktop&&!info.mobile
  $('[data-source="pc"]').hidden=!info.desktop
  for(const id of ['drive','shared'])$('[data-source="'+id+'"]').disabled=!info.drives?.includes(id)
- if(currentFolder)await showFolder(currentFolder)
- else renderFiles(info.files)
+ await showFolder(currentFolder)
  renderConnections(info)
  $('#library').replaceChildren(...(info.library||[]).map(t=>new Option(t.name+(t.online?' · connected':' · available'),t.name)))
  $('#rememberRow').hidden=!!info.mobile
@@ -84,8 +83,8 @@ async function refresh(){
  voiceAvailable=info.voiceReady&&!!navigator.mediaDevices?.getUserMedia&&!!window.AudioWorkletNode&&!!window.AudioContext
  $('#sound').disabled=!voiceAvailable||!!call
  if(!call)$('#listen').textContent=voiceAvailable?'Start voice conversation':'LiveKit unavailable · Open connection guide'
- $('#preview').disabled=!info.voiceReady
- $('#depotOpen').hidden=$('#appSource').hidden=$('#mailOpen').hidden=!info.desktop;ready=true;sync()
+ $('#preview').disabled=!$('#voice').value
+ $('#depotOpen').hidden=$('#appSource').hidden=$('#mailOpen').hidden=!info.desktop;if(!initial)ready=true;sync()
 }
 function updatePartners(){
  const picker=$('#partner'),previous=picker.value
@@ -108,17 +107,17 @@ function sync(){
  $('#speed').disabled=busy||!!pending||!!call
  $('#partner').disabled=busy||!!pending||!!call
  input.disabled=$('#send').disabled=!ready||busy||!!pending||listening||converting
- $('#mic').disabled=$('#wave').disabled=!call&&(!ready||busy||!!pending||!voiceAvailable||converting)
+ $('#mic').disabled=$('#wave').disabled=!call&&(!ready||busy||!!pending||converting)
  $('#sound').disabled=!!call||!voiceAvailable
  $('#sound').textContent=call?'Live audio':voice?'Audio on':'Audio off'
- $('#mic span').textContent=call?'End call':'Start voice'
- $('#mic').title=call?'End voice conversation':'Start hands-free voice'
+ $('#mic span').textContent=call?'End call':voiceAvailable?'Start voice':'Set up voice'
+ $('#mic').title=call?'End voice conversation':voiceAvailable?'Start hands-free voice':'Open voice setup'
  $('#mic').classList.toggle('active',!!call)
- $('#wave').setAttribute('aria-label',call?'End call':'Start voice conversation')
- $('#sessions').disabled=busy||!!call
+ $('#wave').setAttribute('aria-label',call?'End call':voiceAvailable?'Start voice conversation':'Open voice setup')
+ $('#sessions').disabled=!ready||busy||!!call
  $('#forget').disabled=busy||!session||!!call
  $('#pauseJob').hidden=!busy||!session
- $('#reset').disabled=busy||listening||converting
+ $('#reset').disabled=!ready||busy||listening||converting
 }
 function scroll(){ $('#scroll').scrollTop=$('#scroll').scrollHeight }
 function say(name,msg,cls=''){
@@ -169,7 +168,7 @@ async function listSessions(){
  const select=$('#sessions')
  select.replaceChildren(new Option('New conversation',''),...items.map(x=>new Option((x.running?'Working · ':'')+x.title,x.id)))
  select.value=session||''
- $('#forget').disabled=!session||busy
+ $('#forget').disabled=!session||busy||!!call
  return items
 }
 async function restore(id){
@@ -197,7 +196,7 @@ async function restore(id){
  }
  busy=r.running
  if(pending&&!busy)review(pending)
- status.textContent=busy?'Working in background?':r.notice||''
+ status.textContent=busy?'Working in the background…':pending?'Review the action below or start a new conversation.':r.notice||''
  $('#sessions').value=id;sync();scroll()
  if(busy)followTimer=setTimeout(()=>restore(id).catch(e=>{status.textContent=e.message}),1800)
 }
@@ -212,8 +211,10 @@ $('#forget').onclick=async()=>{
  await api('sessions',{action:'delete',session});$('#reset').click();await listSessions()
 }
 $('#pauseJob').onclick=async()=>{
+ try{
  const id=session||activeId
- if(id){await api('sessions',{action:'pause',session:id});status.textContent='Pausing after the current step?'}
+ if(id){await api('sessions',{action:'pause',session:id});status.textContent='Pausing after the current step…'}
+ }catch(e){status.textContent=e.message}
 }
 $('#auto').onchange=()=>{
  if(busy&&session)api('sessions',{action:'pause',session}).catch(e=>{status.textContent=e.message})
@@ -274,7 +275,7 @@ async function submit(data,actions){
   }
   if(!building&&!current&&voice&&r.text)playReply(api,[...displayed,...speech],$('#voice').value,{speaking:lightSpeaker,level:levelSpeaker,idle:clearSpeaker}).catch(e=>{status.textContent=e.message})
   status.textContent=''
-  if(pending){review(pending);call?.pause(true)}
+  if(pending){review(pending);call?.pause(true);status.textContent='Review the action below or start a new conversation.'}
   else{call?.pause(false);if(r.events.some(e=>/edit|mkdir|delete|move|command|restore/.test(e.name)))refresh().catch(e=>{status.textContent=e.message})}
   if(current&&current===call){
    status.textContent=pending?'Mic paused · Review this action':liveText()
@@ -313,7 +314,8 @@ function sendVoice(text){
 }
 $('#wave').onclick=$('#mic').onclick=()=>{
  if(call){call.close();return}
- if(!voiceAvailable||busy||pending)return
+ if(!voiceAvailable){$('#guide').showModal();return}
+ if(busy||pending)return
  stopPreview();silence();generation++;listening=true
  status.textContent='Allow microphone access to start LiveKit…'
  $('#listen').textContent='Connecting · Cancel'
@@ -481,7 +483,7 @@ $('#preview').onclick=async()=>{
 function operation(id,fn){
  $(id).onclick=async()=>{
   const button=$(id);button.disabled=true
-  try{await fn()}catch(e){$('#feedback').textContent=e.message}finally{button.disabled=false}
+  try{await fn()}catch(e){$('#feedback').textContent=e.message;$('#feedback').scrollIntoView({block:'nearest'})}finally{button.disabled=false}
  }
 }
 operation('#fetchRepos',async()=>{
@@ -622,7 +624,12 @@ async function showFolder(folder){
 }
 for(const b of document.querySelectorAll('.done'))b.onclick=()=>b.closest('dialog').close()
 $('#places').onclick=$('#drive').onclick=()=>{
- $('#folderResult').textContent=lastInfo.drives.includes('drive')?'Google Drive for desktop is mounted.':'Google Drive is not mounted.'
+ function mounts(drives){
+  for(const id of ['drive','shared'])$('[data-source="'+id+'"]').disabled=!drives.includes(id)
+  $('#folderResult').textContent=drives.includes('drive')?'Google Drive for desktop is mounted.':'Google Drive is not mounted. Sign in to Drive for desktop, then reopen this panel.'
+ }
+ mounts(lastInfo.drives)
+ api('status').then(info=>{lastInfo.drives=info.drives;mounts(info.drives)}).catch(e=>{$('#folderResult').textContent=e.message})
  $('#folders').showModal()
 }
 for(const b of document.querySelectorAll('[data-source]'))b.onclick=async()=>{
@@ -733,7 +740,7 @@ function levelSpeaker(name,rms){
  }else if(!lit||lit==='You')return
  $('#voiceGlow').style.opacity=String(Math.min(.82,.12+Math.sqrt(Math.max(0,rms))*1.85))
 }
-draw();sync();refresh().then(async()=>{const items=await listSessions();if(items.length)await restore(items[0].id);checkConnection('github');checkConnection('git');checkConnection('ollama')}).catch(e=>{status.textContent=e.message;$('#model').textContent='Disconnected';$('#listen').textContent='Reconnect';$('#wave').disabled=false;$('#wave').onclick=()=>location.reload()})
+draw();sync();refresh(true).then(async()=>{const items=await listSessions();if(items.length)await restore(items[0].id);ready=true;sync();checkConnection('github');checkConnection('git');checkConnection('ollama')}).catch(e=>{status.textContent=e.message;$('#model').textContent='Disconnected';$('#listen').textContent='Reconnect';$('#wave').disabled=false;$('#wave').onclick=()=>location.reload()})
 let hovering,hoverTimer,docURL,docVersion=0
 const fileSummary=m=>[m.type,m.size==null?'':m.size.toLocaleString()+' bytes',new Date(m.modified).toLocaleString()].filter(Boolean).join(' · ')
 function hideInfo(){hovering=null;clearTimeout(hoverTimer);$('#fileHint').hidden=true}
@@ -892,17 +899,22 @@ function clearDraft(){for(const id of ['to','subject','bodyText'])$('#'+id).valu
 async function loadMailbox(){
  sender='';clearDraft();$('#draft').hidden=true;$('#messages').replaceChildren();$('#letter').textContent=''
  for(const id of ['mailPass','mailAddress','imap','smtp'])$('#'+id).value=''
+ $('#compose').disabled=$('#inbox').disabled=true
+ $('#mailSetup').open=true
  const r=await mailRequest('status')
  if(!r)return
  sender=r.email;$('#mailSetup').open=!sender
  $('#compose').disabled=$('#inbox').disabled=!sender
+ $('#removeMail').disabled=!sender
  if(sender)$('#inbox').click()
+ else mailState.textContent='Connect this mailbox below to use Inbox and Compose.'
 }
 $('#mailOpen').onclick=()=>{$('#mailBox').showModal();loadMailbox()}
 $('#mailBox').onclose=()=>{mailVersion++;$('#mailPass').value='';clearDraft();$('#messages').replaceChildren();$('#letter').textContent=''}
 mailbox.onchange=loadMailbox
 $('#connectMail').onclick=async()=>{
  const password=$('#mailPass').value;$('#mailPass').value=''
+ if(!$('#mailAddress').value.trim()||!password){mailState.textContent='Enter an email address and app password.';return}
  const r=await mailRequest('connect',{email:$('#mailAddress').value.trim(),password,imap:$('#imap').value.trim(),smtp:$('#smtp').value.trim(),port:Number($('#smtpPort').value)})
  if(r)loadMailbox()
 }
@@ -923,6 +935,7 @@ $('#inbox').onclick=async()=>{
 }
 $('#sendMail').onclick=async()=>{
  const to=$('#to').value.trim(),subject=$('#subject').value,text=$('#bodyText').value
+ if(!to||!text.trim()){mailState.textContent='Enter a recipient and message before sending.';return}
  if(!confirm('Send from '+sender+' to '+to+'?\n\n'+subject+'\n\n'+text))return
  $('#sendMail').disabled=true
  try{
@@ -935,6 +948,7 @@ const depotState=$('#depotState')
 let hubName='',depotBusy=false
 async function depotAction(action,fields={}){
  if(depotBusy)return
+ for(const b of $('#depotDialog').querySelectorAll('button:not(.done)'))b.disabled=true
  depotBusy=true;depotState.textContent='Checking GitDepot…'
  try{
   let r=await api('depot',{action,...fields})
@@ -954,7 +968,7 @@ async function depotAction(action,fields={}){
     if(file)depotAction('restore',{file,sha256:item.sha256})
    }
   }
- }catch(e){depotState.textContent=e.message}finally{depotBusy=false}
+ }catch(e){depotState.textContent=e.message}finally{depotBusy=false;for(const b of $('#depotDialog').querySelectorAll('button:not(.done)'))b.disabled=false}
 }
 $('#depotOpen').onclick=()=>{$('#depotDialog').showModal();depotAction('list')}
 $('#depotDialog').onclose=()=>{$('#depotKey').value=''}
@@ -966,5 +980,7 @@ $('#depotConnect').onclick=()=>{
 }
 $('#depotPublish').onclick=()=>{
  const file=$('#depotFile').value.trim(),name=$('#depotName').value.trim()||file
- if(file&&hubName&&confirm('Publish '+file+' to '+hubName+' as '+name+'?'))depotAction('publish',{file,name})
+ if(!file){depotState.textContent='Choose a workspace file to publish.';$('#depotFile').focus();return}
+ if(!hubName||depotBusy){depotState.textContent='Wait for the hub to connect or refresh the inventory.';return}
+ if(confirm('Publish '+file+' to '+hubName+' as '+name+'?'))depotAction('publish',{file,name})
 }
