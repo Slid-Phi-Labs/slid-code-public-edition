@@ -1,6 +1,18 @@
 # Slid Code Voice - Public Edition
 
-Clean distribution source. On first launch Slid Code creates an empty workspace under Slid-Code-Projects. Each Windows user connects their own accounts. Public Edition is the product name. This repository is private.
+Slid Code is an empty box: a voice-first coding workspace that ships with no agents, accounts, files or history of its own. You fill it with your models, your connections and your projects. On first launch it creates an empty workspace under Slid-Code-Projects, and nothing leaves your machine until you connect a provider.
+
+## Make it yours
+
+| You bring | Where it goes |
+|---|---|
+| Your agents (models) | Model menu: OpenAI, Anthropic, any compatible endpoint, a local Ollama model, or the Codex CLI. Pick two for MMSW. |
+| Your tools | Connections panel: any Streamable HTTP MCP server, or a REST API. Presets are public documentation servers only. |
+| Your files | Open any folder or Git repository as the workspace, or drop files into Slid-Code-Projects. |
+| Your tasks | Workspace → Conductor: one task per Git branch, reviewed before any merge. |
+| Your accounts | GitHub through `gh auth login`, AWS through your profile, mail through the Mail panel, keys in your environment. |
+
+Keys and mail credentials are protected with Windows DPAPI in your own profile. Conversations, the vault and the library live under `%LOCALAPPDATA%\SlidCodeClean` and are never part of this repository.
 
 ## Run from source
 
@@ -37,3 +49,7 @@ Hover over files for metadata. Click to preview supporting text, images, PDFs or
 Never redistribute your configured workspace, credentials, environment files, or Windows profile.
 
 Android pairing requires a separately provisioned companion app and a matching device certificate. No private device identity is included.
+
+## License
+
+Apache License 2.0. See [LICENSE](LICENSE) and [NOTICE](NOTICE). Copyright 2026 Slid Phi Labs, Inc. The Slid Phi Labs and Slid Code names and the SP logo are trademarks and are not licensed for reuse.

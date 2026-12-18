@@ -1,0 +1,12 @@
+Slid Code
+Copyright 2026 Slid Phi Labs, Inc.
+
+Licensed under the Apache License, Version 2.0 (see LICENSE).
+
+Includes the Conductor task engine and review module (vendor/conductor) and the
+GitDepot bridge (vendor/gitdepot), both Copyright 2026 Slid Phi Labs, Inc., Apache-2.0.
+Fonts are licensed under the SIL Open Font License (web/OFL.txt). Node.js and its
+bundled components are under the licenses in native/NODE-LICENSE.txt.
+
+"Slid Phi Labs", "Slid Code" and the SP logo are trademarks of Slid Phi Labs, Inc.
+The Apache License does not grant permission to use them (section 6).
