@@ -1,3 +1,7 @@
+> **Consolidated into [Slid-Phi-Labs/slid-code](https://github.com/Slid-Phi-Labs/slid-code) at `public-edition/` on 2026-12-21.** This repo is archived; history preserved in the consolidation.
+
+---
+
 # Slid Code Voice - Public Edition
 
 Slid Code is an empty box: a voice-first coding workspace that ships with no agents, accounts, files or history of its own. You fill it with your models, your connections and your projects. On first launch it creates an empty workspace under Slid-Code-Projects, and nothing leaves your machine until you connect a provider.
